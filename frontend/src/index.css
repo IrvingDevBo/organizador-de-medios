@@ -1,0 +1,8 @@
+/*
+ * Con Mantine, el estilado vive en el tema (theme.ts) y en los componentes.
+ * Este archivo queda mínimo: solo un par de ajustes globales que Mantine no
+ * cubre por defecto.
+ */
+a {
+  text-decoration: none;
+}

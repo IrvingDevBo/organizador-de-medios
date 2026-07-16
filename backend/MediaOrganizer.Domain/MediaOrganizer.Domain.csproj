@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    CAPA DOMAIN (Clean Architecture): el núcleo del sistema.
+    Contiene entidades, enums e interfaces de repositorio.
+    REGLA DE ORO: no depende de NINGUNA otra capa ni paquete externo.
+    Así el modelo de negocio queda aislado de frameworks (EF, ASP.NET, etc.).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,30 @@
+# ── Compilados (se regeneran con dotnet build / npm run build) ──
+bin/
+obj/
+dist/
+frontend/node_modules/
+node_modules/
+
+# ── Herramientas externas (se re-descargan; ver README) ──
+tools/
+
+# ── DATOS DEL USUARIO: nunca al repositorio ──
+# Las bases de datos contienen las clasificaciones reales (metadatos).
+# Se respaldan copiando los archivos, no versionándolos.
+*.db
+*.db-shm
+*.db-wal
+
+# Registro de espacios: estado local con rutas absolutas de esta máquina
+espacios.json
+
+# Área temporal de descargas
+descargas_tmp/
+
+# Copias de seguridad locales
+_backups/
+
+# ── Varios ──
+.vs/
+.vscode/
+*.user

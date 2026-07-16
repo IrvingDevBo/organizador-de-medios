@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="MediaOrganizer.API/MediaOrganizer.API.csproj" />
+  <Project Path="MediaOrganizer.Application/MediaOrganizer.Application.csproj" />
+  <Project Path="MediaOrganizer.Domain/MediaOrganizer.Domain.csproj" />
+  <Project Path="MediaOrganizer.Infrastructure/MediaOrganizer.Infrastructure.csproj" />
+</Solution>

@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    CAPA API (Clean Architecture): la puerta de entrada HTTP.
+    Controladores Web API, middleware, configuración de DI, JWT y Swagger.
+    Es la ÚNICA capa que conoce a todas las demás: aquí se "cablea" todo
+    (composition root de la inyección de dependencias).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <!-- Heredado de Infrastructure: acceso a la papelera de Windows -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- Esta máquina tiene runtime .NET 10 pero no el 8: RollForward permite
+         que un binario compilado para net8.0 corra sobre un runtime mayor. -->
+    <RollForward>LatestMajor</RollForward>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Requerido por "dotnet ef" cuando este es el proyecto de arranque -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.11">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <!-- Middleware de autenticación que valida tokens JWT en cada request -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.11" />
+    <!-- Swagger/OpenAPI: documentación interactiva de la API -->
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.9.0" />
+    <!-- Integración de FluentValidation con el pipeline MVC (validación automática) -->
+    <PackageReference Include="FluentValidation.AspNetCore" Version="11.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MediaOrganizer.Infrastructure\MediaOrganizer.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

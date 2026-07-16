@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    CAPA INFRASTRUCTURE (Clean Architecture): implementaciones concretas.
+    Aquí viven EF Core + SQLite, el acceso al sistema de archivos, el
+    generador de JWT y el hasher de contraseñas. Implementa las interfaces
+    definidas en Domain/Application (Inversión de Dependencias, la "D" de SOLID).
+  -->
+  <PropertyGroup>
+    <!-- net8.0-windows + UseWindowsForms: necesarios para usar
+         Microsoft.VisualBasic.FileIO y enviar archivos a la PAPELERA de
+         Windows (RF-13: nunca borrar permanentemente). -->
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- EF Core con proveedor SQLite: ORM Code First, la BD es un solo archivo -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.11" />
+    <!-- Design: requerido por "dotnet ef" para generar migraciones -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.11">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <!-- Creación y firma de tokens JWT -->
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="7.1.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MediaOrganizer.Application\MediaOrganizer.Application.csproj" />
+  </ItemGroup>
+
+</Project>

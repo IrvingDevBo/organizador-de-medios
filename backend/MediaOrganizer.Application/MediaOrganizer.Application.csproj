@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    CAPA APPLICATION (Clean Architecture): casos de uso del sistema.
+    Contiene servicios, DTOs, validadores e interfaces de infraestructura
+    (IFileSystemService, IJwtTokenGenerator...). Depende SOLO de Domain.
+    Define QUÉ hace la app, sin saber CÓMO se implementa (BD, disco, JWT).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- FluentValidation: validación declarativa de DTOs con reglas fluidas -->
+    <PackageReference Include="FluentValidation" Version="11.9.2" />
+    <!-- Extensión que registra todos los validadores en el contenedor de DI -->
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="11.9.2" />
+    <!-- Abstracciones de DI para poder registrar los servicios de esta capa
+         sin acoplarla al host ASP.NET concreto -->
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="8.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MediaOrganizer.Domain\MediaOrganizer.Domain.csproj" />
+  </ItemGroup>
+
+</Project>
