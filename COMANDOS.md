@@ -5,6 +5,10 @@ Este documento recorre, **en el mismo orden en que se ejecutaron**, los comandos
 Incluye a propósito algunos comandos que **fallaron**, porque el error y su corrección enseñan tanto como el comando correcto.
 
 > **Cómo leerlo.** Los bloques con `>` al inicio de una línea de explicación desglosan la sintaxis. Si solo quieres la receta final funcionando, salta a la [tabla resumen](#tabla-resumen-de-comandos) y a [comandos del día a día](#comandos-del-día-a-día).
+>
+> 🔤 **Aviso v1.10.** Este documento es un **registro histórico**: los `curl` de las fases 0–13 usan las rutas **de su época** (`api/categorias`, `api/descargas`…) porque son las que realmente se ejecutaron. Desde v1.10 las rutas están en inglés (`api/categories`, `api/downloads`…). La tabla de equivalencias está en el [README](README.md#novedades-v110--renombrado-es--en), y los comandos actualizados en la [Fase 14](#fase-14--v110-renombrado-es--en).
+>
+> 🇬🇧 English version: [COMANDOS.en.md](COMANDOS.en.md)
 
 ---
 
@@ -23,6 +27,7 @@ Incluye a propósito algunos comandos que **fallaron**, porque el error y su cor
 - [🆕 Fase 10 — Feature v1.3 (fecha de publicación)](#fase-10--feature-v13-fecha-de-publicación)
 - [🆕 Fase 11 — Feature v1.4 (inbox recursivo, papelera propia)](#fase-11--feature-v14-inbox-recursivo-papelera-propia)
 - [🆕 Fase 12 — Feature v1.5 (espacios de trabajo)](#fase-12--feature-v15-espacios-de-trabajo)
+- [🔤 Fase 14 — v1.10 renombrado ES → EN](#fase-14--v110-renombrado-es--en)
 - [Comandos de utilidad y limpieza](#comandos-de-utilidad-y-limpieza)
 - [Tabla resumen de comandos](#tabla-resumen-de-comandos)
 - [Comandos del día a día](#comandos-del-día-a-día)
@@ -522,7 +527,97 @@ curl -d '{"nombre":"X","icono":"🍳"}' ...
 
 ### 13.3 Artefacto de prueba: lista de categorías "vieja" en la UI
 
-> - Al crear una categoría por API **con la página ya abierta**, sus botones no aparecían: `useCategorias` carga la lista al montar, así que la UI tenía una copia previa. La categoría nueva salió recién tras **recargar** la página. No es un bug — es que el estado del frontend es una foto del momento de carga. Lección para probar UIs con estado: si cambiaste datos por fuera, recarga antes de asumir que algo falla.
+> - Al crear una categoría por API **con la página ya abierta**, sus botones no aparecían: `useCategories` carga la lista al montar, así que la UI tenía una copia previa. La categoría nueva salió recién tras **recargar** la página. No es un bug — es que el estado del frontend es una foto del momento de carga. Lección para probar UIs con estado: si cambiaste datos por fuera, recarga antes de asumir que algo falla.
+
+---
+
+## Fase 14 — v1.10 renombrado ES → EN
+
+> Cambio transversal sin features nuevas: código, esquema de BD y contrato HTTP a inglés. Lo delicado no fue renombrar, sino **no perder los 15.151 items reales** por el camino.
+
+### 14.1 Inspeccionar la BD real ANTES de escribir la migración
+
+No hay `sqlite3` ni Python en esta máquina, así que se compiló un ejecutor de SQL desechable (proyecto de consola con `Microsoft.Data.Sqlite`) fuera del repo.
+
+```powershell
+# Qué valores de enum hay REALMENTE en cada base
+SELECT 'TIPO' k, Tipo v, COUNT(*) n FROM Items GROUP BY Tipo
+UNION ALL SELECT 'ESTADO', Estado, COUNT(*) FROM Items GROUP BY Estado;
+```
+
+> - **Esto encontró el bug más caro de la fase.** El plan listaba 4 UPDATEs de enum. La consulta reveló **89 filas con `Tipo='Archivo'`**, que no estaba en la lista: sin su UPDATE, esos 89 items lanzarían excepción al materializarse. Y la tabla no se llamaba `MediaItems` (como decía el SQL de ejemplo del plan) sino **`Items`**: EF toma el nombre del `DbSet`, no el del tipo.
+> - **Lección:** consulta los datos reales antes de confiar en un documento, aunque lo hayas escrito tú.
+
+### 14.2 Generar la migración… y tirar su contenido
+
+```powershell
+dotnet ef migrations add RenombradoEsquemaIngles --project backend/MediaOrganizer.Infrastructure --startup-project backend/MediaOrganizer.API
+# → "An operation was scaffolded that may result in the loss of data."
+```
+
+> - EF compara el modelo nuevo contra el snapshot viejo y **no puede saber** que `Categorias` y `Categories` son la misma tabla renombrada: generó `DropTable` + `CreateTable` de 7 tablas. Aplicarlo habría **borrado los datos**. Incluso emparejó mal columnas por posición (`RutaActual` → `PublishedAt`).
+> - Se conservó lo autogenerado que **sí** sirve (el `.Designer.cs` y el snapshot del modelo) y se **reescribió a mano** el cuerpo con `RenameTable`/`RenameColumn`, que preservan los datos.
+
+### 14.3 Probar la migración sobre COPIAS antes de tocar lo real
+
+```powershell
+dotnet ef migrations script 20260711205746_IconoCategoria 20260716181758_RenombradoEsquemaIngles `
+  --project backend/MediaOrganizer.Infrastructure --startup-project backend/MediaOrganizer.API -o rename.sql
+# aplicar rename.sql sobre copias de organizador.db y videos.db, y verificar
+```
+
+> - `PRAGMA integrity_check` → `ok`, `PRAGMA foreign_key_check` → vacío, y los conteos intactos. Solo entonces se aplicó a las bases reales.
+
+### 14.4 El `;` que EF no pone
+
+El script generado fallaba con ``near "UPDATE": syntax error``.
+
+> - **Causa:** EF añade el terminador `;` a las operaciones que genera él (`ALTER TABLE`…), pero inserta el texto de `migrationBuilder.Sql("…")` **verbatim**. Sin `;`, varias sentencias seguidas son un error de sintaxis.
+> - **Por qué no se ve con `database update`:** ahí cada comando se envía suelto. Solo aparece al generar el *script*, que es lo que se usaría para desplegar.
+> - **Regla:** todo `migrationBuilder.Sql(...)` termina en `;`.
+
+### 14.5 Migrar los dos espacios por la vía de la app
+
+```powershell
+# Arrancar la API migra la BD del espacio ACTIVO. Para el otro, activarlo:
+curl -X POST http://localhost:5058/api/workspaces/activate -H "Content-Type: application/json" -d '{"name":"videos"}'
+curl -X POST http://localhost:5058/api/workspaces/activate -H "Content-Type: application/json" -d '{"name":"Personal"}'
+```
+
+> - `api/workspaces` es anónimo a propósito (el login lo necesita antes de que exista token), así que esto funciona sin credenciales.
+
+### 14.6 Verificar el contrato y el claim del token
+
+```powershell
+# El token de un espacio debe ser RECHAZADO en otro (RF-E07)
+curl -H "Authorization: Bearer $TOKEN_DE_PERSONAL" http://localhost:5058/api/inbox   # → 401 con "videos" activo
+```
+
+> - Confirma el renombrado del claim `espacio` → `workspace` de punta a punta.
+
+### 14.7 El bug que ningún compilador vio
+
+Renombrar variables con `sed` sobre palabras como `\bestado\b` o `\bnombre\b` **reescribió también comentarios y textos de la interfaz**:
+
+```
+"Cola de pending"                    ← se veía en pantalla
+"📅 Actualizar dates"                ← se veía en pantalla
+"Convertir en video y classify"      ← botón
+"El name del espacio es obligatorio" ← mensaje de error
+```
+
+> - **Todo compilaba y `tsc` pasaba limpio.** Los strings no los revisa nadie.
+> - Aparecieron **usando la app** y con un barrido explícito de cadenas que buscara palabras inglesas dentro de texto español.
+> - **Otro clásico:** un `\b` en el *reemplazo* de `sed` (no en el patrón) no es un límite de palabra, es basura literal: `carpetaPapelera` → `toDeleteFolderb`.
+> - **Lección:** un reemplazo global no distingue código de idioma. Tras cada `sed`, revisar el diff de comentarios y cadenas — o no usar `sed` donde el idioma importa.
+
+### 14.8 Un archivo entero se escapó del inventario
+
+El barrido inicial buscaba una **lista de palabras** (`categoria`, `nombre`, `ruta`…). `Pbkdf2PasswordHasher.cs` estaba 100% en español (`Iteraciones`, `TamanoSal`, `sal`, `partes`, `hashEsperado`) y **no apareció**: ninguna de sus palabras estaba en la lista.
+
+> - Se encontró al final, con un barrido que extraía **todos** los identificadores y filtraba después.
+> - **Lección:** un inventario por lista de palabras solo encuentra lo que ya sospechas. Para "¿queda algo?", extrae todo y filtra, no busques lo que esperas.
+> - El formato del hash (`{iteraciones}.{sal}.{hash}`) guarda el **valor** `100000`, no el nombre de la constante: las contraseñas existentes siguen validando. Verificado comparando el formato de los hashes viejos con uno nuevo.
 
 ---
 

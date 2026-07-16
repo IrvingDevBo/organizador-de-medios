@@ -1,6 +1,10 @@
 # 📚 CONCEPTOS.md — Guía de conceptos, patrones y tecnologías del proyecto
 
+> 🇬🇧 English version: [CONCEPTOS.en.md](CONCEPTOS.en.md)
+
 Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo concreto), **por qué se eligió** y **cómo usarlo**. Los archivos citados tienen además un comentario educativo en el punto exacto donde se aplica el concepto.
+
+> 🔤 **Nota v1.10.** El código está en **inglés**; los comentarios educativos y la interfaz siguen en **español**. Los ejemplos de este documento usan los nombres actuales. Las secciones de historia (§10–14 de [ARQUITECTURA](ARQUITECTURA.md), Novedades v1.1–v1.9 del [README](README.md)) conservan los nombres de su época a propósito.
 
 ---
 
@@ -67,6 +71,7 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 
 **🆕 Agregado en v1.8 (categorías-icono y clasificación rápida)**
 40. [Preferencias de UI en localStorage y estado derivado con useMemo](#40-preferencias-de-ui-en-localstorage-y-estado-derivado-con-usememo)
+41. [Renombrar un sistema vivo: migraciones de datos y el idioma como capa](#41-renombrar-un-sistema-vivo-migraciones-de-datos-y-el-idioma-como-capa) 🆕
 
 ---
 
@@ -137,9 +142,9 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 **Dónde.**
 - [IRepository&lt;T&gt;](backend/MediaOrganizer.Domain/Interfaces/IRepository.cs): el contrato CRUD genérico, con la restricción `where T : class`.
 - [Repository&lt;T&gt;](backend/MediaOrganizer.Infrastructure/Persistence/Repositories/Repository.cs): una sola implementación CRUD para las 4 entidades (`Context.Set<T>()` de EF también es genérico).
-- En el frontend, los genéricos de TypeScript: `apiClient.get<MediaItem[]>(...)`, `useState<Categoria[]>([])`.
+- En el frontend, los genéricos de TypeScript: `apiClient.get<MediaItem[]>(...)`, `useState<Category[]>([])`.
 
-**Por qué.** Sin generics tendríamos 4 clases repo casi idénticas (duplicación) o una basada en `object` (sin tipos). Con `<T>` el compilador garantiza que `GetByIdAsync` de un repo de categorías devuelve `Categoria`, no "algo".
+**Por qué.** Sin generics tendríamos 4 clases repo casi idénticas (duplicación) o una basada en `object` (sin tipos). Con `<T>` el compilador garantiza que `GetByIdAsync` de un repo de categorías devuelve `Category`, no "algo".
 
 ---
 
@@ -151,7 +156,7 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 
 **Por qué.** Al renombrar una categoría se actualizan la categoría **y** las rutas de todos sus items: debe ser atómico. Además simplifica la DI: los servicios reciben un `IUnitOfWork` en vez de 4 repositorios.
 
-**Cómo usarlo.** En los servicios: mutas entidades vía `_uow.Items` / `_uow.Categorias` y al final **un solo** `await _uow.SaveChangesAsync()`. Los repositorios nunca guardan por su cuenta.
+**Cómo usarlo.** En los servicios: mutas entidades vía `_uow.Items` / `_uow.Categories` y al final **un solo** `await _uow.SaveChangesAsync()`. Los repositorios nunca guardan por su cuenta.
 
 ---
 
@@ -161,7 +166,7 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 
 **Dónde.** DTOs en [Application/DTOs/](backend/MediaOrganizer.Application/DTOs/Items/ItemDtos.cs) (como `record` de C#: inmutables, igualdad por valor). Mapeo en [MappingExtensions.cs](backend/MediaOrganizer.Application/Mapping/MappingExtensions.cs) con **métodos de extensión** (`item.ToDto()`).
 
-**Por qué DTOs.** Nunca exponer entidades: `Usuario` contiene `PasswordHash`; `MediaItemDto` agrega campos calculados (`previsualizable`, `extension`) que la entidad no tiene.
+**Por qué DTOs.** Nunca exponer entidades: `User` contiene `PasswordHash`; `MediaItemDto` agrega campos calculados (`previewable`, `extension`) que la entidad no tiene.
 
 **Por qué mapeo manual y no AutoMapper (decisión consultada).** Para ~2 mapeos, AutoMapper agrega reflexión "mágica": los errores aparecen en runtime y el navegado del código se rompe. Con extensiones manuales el compilador avisa si falta un campo y el mapeo se lee línea por línea — ideal para un proyecto educativo. AutoMapper paga su costo cuando hay decenas de mapeos con convenciones uniformes.
 
@@ -325,7 +330,7 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 
 **Dónde (ejemplos representativos).**
 - `useState` + formulario controlado: [LoginPage.tsx](frontend/src/features/auth/LoginPage.tsx) — el estado de React es la única fuente de verdad de los inputs.
-- `useEffect` para cargar datos al montar: [useCategorias.ts](frontend/src/features/categorias/useCategorias.ts).
+- `useEffect` para cargar datos al montar: [useCategories.ts](frontend/src/features/categories/useCategories.ts).
 - `useMemo` (valores derivados) y `useCallback` (identidad estable de funciones): [useInbox.ts](frontend/src/features/inbox/useInbox.ts), [AuthContext.tsx](frontend/src/features/auth/AuthContext.tsx).
 - Componente controlado reutilizable (sin estado propio, todo por props): [StarRating.tsx](frontend/src/components/StarRating.tsx).
 - Truco de `key` para remontar un componente: en [InboxPage.tsx](frontend/src/features/inbox/InboxPage.tsx), `<MediaPreview key={actual.id}>` reinicia el player al cambiar de item.
@@ -340,8 +345,8 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 
 **Dónde.**
 - [useInbox.ts](frontend/src/features/inbox/useInbox.ts): toda la mecánica de la cola de revisión (elemento actual, avanzar, saltar, quitar). `InboxPage` queda casi solo con JSX.
-- [useCategorias.ts](frontend/src/features/categorias/useCategorias.ts): carga + recarga de categorías, usado por 4 páginas distintas (DRY).
-- [useBiblioteca.ts](frontend/src/features/biblioteca/useBiblioteca.ts): filtros que re-consultan la API al cambiar (patrón `useEffect` con dependencias).
+- [useCategories.ts](frontend/src/features/categories/useCategories.ts): carga + recarga de categorías, usado por 4 páginas distintas (DRY).
+- [useLibrary.ts](frontend/src/features/library/useLibrary.ts): filtros que re-consultan la API al cambiar (patrón `useEffect` con dependencias).
 - [useAuth](frontend/src/features/auth/AuthContext.tsx): acceso al contexto de sesión con validación.
 
 **Cómo usarlos.** Si dos componentes repiten el mismo `useState`+`useEffect`, extrae un hook. Regla: los hooks solo se llaman en el nivel superior de componentes u otros hooks.
@@ -389,7 +394,7 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 
 ## 26. TypeScript como contrato del frontend
 
-**Qué es.** Tipos estáticos sobre JavaScript. Los tipos de [types.ts](frontend/src/types.ts) (`MediaItem`, `Categoria`) son el **espejo de los DTOs del backend**.
+**Qué es.** Tipos estáticos sobre JavaScript. Los tipos de [types.ts](frontend/src/types.ts) (`MediaItem`, `Category`) son el **espejo de los DTOs del backend**.
 
 **Dónde.** Todo el frontend es `.ts/.tsx`. Los servicios tipan las respuestas (`apiClient.get<MediaItem[]>`), los componentes tipan sus props (interfaces en [StarRating.tsx](frontend/src/components/StarRating.tsx)), y los *union types* (`tipo: 'video' | 'imagen' | 'link' | 'archivo'`) hacen que un `switch` olvidado sea un error de compilación.
 
@@ -403,7 +408,7 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 
 **Dónde.**
 - Configuración: [main.tsx](frontend/src/main.tsx) envuelve la app en `<MantineProvider theme={theme} defaultColorScheme="dark">` (modo oscuro nativo, por eso encaja con el diseño original); [theme.ts](frontend/src/theme.ts) centraliza color primario, radios y fuente; [postcss.config.cjs](frontend/postcss.config.cjs) habilita el preset de PostCSS que Mantine requiere.
-- Uso en todas las pantallas: [LoginPage.tsx](frontend/src/features/auth/LoginPage.tsx) (`TextInput`, `PasswordInput`, `Paper`, `Alert`), [Layout.tsx](frontend/src/components/Layout.tsx) (`AppShell` con cabecera fija), [InboxPage.tsx](frontend/src/features/inbox/InboxPage.tsx) (`Grid`, `Card`, `Select`, `Badge`), [BibliotecaPage.tsx](frontend/src/features/biblioteca/BibliotecaPage.tsx) (filtros con `Select`, `ActionIcon`), [LinksPage.tsx](frontend/src/features/links/LinksPage.tsx) (`Textarea`, `FileButton`).
+- Uso en todas las pantallas: [LoginPage.tsx](frontend/src/features/auth/LoginPage.tsx) (`TextInput`, `PasswordInput`, `Paper`, `Alert`), [Layout.tsx](frontend/src/components/Layout.tsx) (`AppShell` con cabecera fija), [InboxPage.tsx](frontend/src/features/inbox/InboxPage.tsx) (`Grid`, `Card`, `Select`, `Badge`), [LibraryPage.tsx](frontend/src/features/library/LibraryPage.tsx) (filtros con `Select`, `ActionIcon`), [LinksPage.tsx](frontend/src/features/links/LinksPage.tsx) (`Textarea`, `FileButton`).
 - El componente `Rating` de Mantine reemplazó las estrellas hechas a mano: [StarRating.tsx](frontend/src/components/StarRating.tsx) ahora es un envoltorio delgado que solo adapta la convención `null = sin calificar`.
 
 **Por qué se eligió (decisión consultada).** Se pidió mejorar el aspecto visual. Frente a las alternativas evaluadas:
@@ -411,7 +416,7 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 - **Material UI**: muy completa pero más pesada y opinada.
 - **Mantine** (elegida): trae modo oscuro de fábrica (encaja con el tema oscuro que ya teníamos), defaults muy pulidos y componentes específicos que esta app necesita (`Select`, `Rating`, `FileButton`, `Notifications`). Mejor relación resultado/esfuerzo para una app tipo panel.
 
-**Cómo se aplicó sin romper la lógica.** El cambio fue **solo de presentación**: toda la lógica (custom hooks `useInbox`/`useBiblioteca`/`useCategorias`, servicios, `AuthContext`, interceptores) quedó intacta. Se sustituyó el marcado JSX y se borró casi todo el CSS manual (`index.css` quedó mínimo; el estilado vive ahora en el tema y en los componentes). Encapsular `StarRating` fue clave: como el inbox, los links y la biblioteca lo usaban a través de su interfaz de props, cambiar su interior a Mantine no tocó ninguna de esas páginas.
+**Cómo se aplicó sin romper la lógica.** El cambio fue **solo de presentación**: toda la lógica (custom hooks `useInbox`/`useLibrary`/`useCategories`, servicios, `AuthContext`, interceptores) quedó intacta. Se sustituyó el marcado JSX y se borró casi todo el CSS manual (`index.css` quedó mínimo; el estilado vive ahora en el tema y en los componentes). Encapsular `StarRating` fue clave: como el inbox, los links y la biblioteca lo usaban a través de su interfaz de props, cambiar su interior a Mantine no tocó ninguna de esas páginas.
 
 **Cómo usarla.** Un componente nuevo se arma componiendo piezas de `@mantine/core` (`import { Button, Card, Stack } from '@mantine/core'`). Para cambiar el look global (ej. otro color primario), se edita `theme.ts`, no cada componente.
 
@@ -423,9 +428,9 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 
 **Qué es.** Una relación N:M se materializa en SQL con una **tabla de unión**: `ItemEtiquetas` guarda pares (ItemId, EtiquetaId) con **clave primaria compuesta** para que el mismo par no se repita.
 
-**Dónde.** Entidades [Etiqueta.cs](backend/MediaOrganizer.Domain/Entities/Etiqueta.cs) e [ItemEtiqueta.cs](backend/MediaOrganizer.Domain/Entities/ItemEtiqueta.cs); configuración con `HasKey(ie => new { ie.ItemId, ie.EtiquetaId })` y borrado en cascada en [AppDbContext.cs](backend/MediaOrganizer.Infrastructure/Persistence/AppDbContext.cs); consultas con `Include(...).ThenInclude(...)` (carga de dos niveles: item → unión → etiqueta) y filtros `Any()` que EF traduce a `EXISTS` en [MediaItemRepository.cs](backend/MediaOrganizer.Infrastructure/Persistence/Repositories/MediaItemRepository.cs).
+**Dónde.** Entidades [Tag.cs](backend/MediaOrganizer.Domain/Entities/Tag.cs) e [ItemTag.cs](backend/MediaOrganizer.Domain/Entities/ItemTag.cs); configuración con `HasKey(ie => new { ie.ItemId, ie.TagId })` y borrado en cascada en [AppDbContext.cs](backend/MediaOrganizer.Infrastructure/Persistence/AppDbContext.cs); consultas con `Include(...).ThenInclude(...)` (carga de dos niveles: item → unión → etiqueta) y filtros `Any()` que EF traduce a `EXISTS` en [MediaItemRepository.cs](backend/MediaOrganizer.Infrastructure/Persistence/Repositories/MediaItemRepository.cs).
 
-**Por qué entidad de unión explícita** (EF también soporta N:M implícita): ver la tabla "a la cara" hace más claro el modelo para estudiar, y deja sitio para agregarle columnas después. La sincronización texto→etiquetas (el texto es la fuente de verdad, RF-F06) vive en [EtiquetaService.cs](backend/MediaOrganizer.Application/Services/EtiquetaService.cs): compara los hashtags del texto con las asociaciones existentes y agrega/quita solo la diferencia.
+**Por qué entidad de unión explícita** (EF también soporta N:M implícita): ver la tabla "a la cara" hace más claro el modelo para estudiar, y deja sitio para agregarle columnas después. La sincronización texto→etiquetas (el texto es la fuente de verdad, RF-F06) vive en [EtiquetaService.cs](backend/MediaOrganizer.Application/Services/TagService.cs): compara los hashtags del texto con las asociaciones existentes y agrega/quita solo la diferencia.
 
 ---
 
@@ -433,13 +438,13 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 
 *Agregado en v1.1 por el PRD de búsqueda (RF-B02: buscar "saltenas" debe encontrar "salteñas"). Por qué cambió: SQLite no sabe quitar acentos en SQL, así que la comparación no podía hacerse en la consulta.*
 
-**Qué es.** La **descomposición Unicode NFD** separa cada letra acentuada en letra base + marca diacrítica ("ñ" → "n" + "~"); descartando las marcas queda el texto "plano". Como SQLite no puede hacerlo en SQL, guardamos **columnas sombra** ya normalizadas (`NombreNormalizado`, `DescripcionNormalizada`) y buscamos sobre ellas con `LIKE` — la solución exacta que propone el PRD §6.
+**Qué es.** La **descomposición Unicode NFD** separa cada letra acentuada en letra base + marca diacrítica ("ñ" → "n" + "~"); descartando las marcas queda el texto "plano". Como SQLite no puede hacerlo en SQL, guardamos **columnas sombra** ya normalizadas (`NormalizedName`, `NormalizedDescription`) y buscamos sobre ellas con `LIKE` — la solución exacta que propone el PRD §6.
 
 **Dónde.**
-- El normalizador puro: [TextoNormalizador.cs](backend/MediaOrganizer.Domain/Common/TextoNormalizador.cs) (en Domain: lógica sin dependencias que usan varias capas).
+- El normalizador puro: [TextoNormalizador.cs](backend/MediaOrganizer.Domain/Common/TextNormalizer.cs) (en Domain: lógica sin dependencias que usan varias capas).
 - El truco clave: [AppDbContext.cs](backend/MediaOrganizer.Infrastructure/Persistence/AppDbContext.cs) **sobrescribe `SaveChangesAsync`** y recalcula las columnas sombra de todo item agregado/modificado. Centralizado ahí, es *imposible* que un servicio olvide actualizarlas.
-- El mismo algoritmo en el frontend para el resaltado accent-insensible: [TextoResaltado.tsx](frontend/src/features/biblioteca/TextoResaltado.tsx) (se normaliza carácter a carácter y se marcan los índices en el texto original).
-- El parseo de la sintaxis de búsqueda (`#etiqueta` vs términos, AND implícito): [BibliotecaService.cs](backend/MediaOrganizer.Application/Services/BibliotecaService.cs).
+- El mismo algoritmo en el frontend para el resaltado accent-insensible: [TextoResaltado.tsx](frontend/src/features/library/HighlightedText.tsx) (se normaliza carácter a carácter y se marcan los índices en el texto original).
+- El parseo de la sintaxis de búsqueda (`#etiqueta` vs términos, AND implícito): [BibliotecaService.cs](backend/MediaOrganizer.Application/Services/LibraryService.cs).
 
 **Mejora futura documentada en el PRD:** migrar a SQLite FTS5 si el volumen crece; como el parseo vive en el backend, ese cambio sería interno (el endpoint no cambia).
 
@@ -451,7 +456,7 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 
 **Qué es.** API de reconocimiento de voz **incluida en el navegador** (`SpeechRecognition`/`webkitSpeechRecognition` en Chrome y Edge): se configura idioma (`es-ES`), se reciben transcripciones por eventos y no requiere **ninguna librería ni clave de API**.
 
-**Dónde.** [DescripcionInput.tsx](frontend/src/components/DescripcionInput.tsx): botón 🎤, acumulación de resultados finales, y el **post-procesado del PRD** (RF-F04): la regex `/(hashtag|etiqueta)\s+(palabra)/` convierte lo dictado *"...hashtag receta"* en `#receta`. Se aceptan ambas palabras disparadoras (decisión sobre la pregunta abierta 1 del PRD: soportar las dos no cuesta nada).
+**Dónde.** [DescripcionInput.tsx](frontend/src/components/DescriptionInput.tsx): botón 🎤, acumulación de resultados finales, y el **post-procesado del PRD** (RF-F04): la regex `/(hashtag|etiqueta)\s+(palabra)/` convierte lo dictado *"...hashtag receta"* en `#receta`. Se aceptan ambas palabras disparadoras (decisión sobre la pregunta abierta 1 del PRD: soportar las dos no cuesta nada).
 
 **Limitación honesta (documentada también en el README):** en Chrome el audio se procesa en servidores de Google → el dictado **requiere internet**. Es la única excepción al principio local-first del proyecto; se aceptó porque la alternativa (modelo de voz local) exigiría dependencias enormes. Si no hay soporte (Firefox), el botón queda deshabilitado con aviso — *degradación elegante*.
 
@@ -463,7 +468,7 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 
 *Agregados en v1.1: tres técnicas puntuales que sostienen la búsqueda en vivo y la conversión link→video.*
 
-**Debounce (RF-B06).** Buscar "mientras se escribe" sin bombardear la API: se espera a que el usuario deje de teclear ~250 ms antes de consultar. En [BibliotecaPage.tsx](frontend/src/features/biblioteca/BibliotecaPage.tsx) con `useDebouncedValue` de `@mantine/hooks` (ya lo teníamos instalado — cero dependencias nuevas): el input actualiza estado local al instante (la UI se siente viva) y solo el valor "asentado" dispara la petición.
+**Debounce (RF-B06).** Buscar "mientras se escribe" sin bombardear la API: se espera a que el usuario deje de teclear ~250 ms antes de consultar. En [LibraryPage.tsx](frontend/src/features/library/LibraryPage.tsx) con `useDebouncedValue` de `@mantine/hooks` (ya lo teníamos instalado — cero dependencias nuevas): el input actualiza estado local al instante (la UI se siente viva) y solo el valor "asentado" dispara la petición.
 
 **multipart/form-data (RF-L04).** El único formato HTTP que permite enviar un **archivo binario junto con campos de texto** en una sola petición. Frontend: `FormData` en [itemsApi.ts](frontend/src/lib/itemsApi.ts) (axios arma el multipart solo). Backend: `IFormFile` + `[FromForm]` en [ItemsController.cs](backend/MediaOrganizer.API/Controllers/ItemsController.cs), con `[RequestSizeLimit]` elevado a 2 GB (el tope por defecto de ASP.NET, ~28 MB, es demasiado chico para videos). El controlador pasa el archivo a Application **como `Stream`** — Application no conoce `IFormFile`, que es un tipo de ASP.NET: las capas siguen limpias.
 
@@ -478,11 +483,11 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 *Agregado en v1.2 por el PRD "Links duplicados". Por qué cambió: el mismo link llegaba con distinto tracking (`?utm_source=...`), mayúsculas o forma corta (`youtu.be`), y el sistema los trataba como distintos.*
 
 **Qué es.** Tres piezas que trabajan juntas:
-1. **Normalización canónica** ([UrlNormalizador.cs](backend/MediaOrganizer.Domain/Common/UrlNormalizador.cs)): convierte cada URL a una forma única — minúsculas, sin `www./m.`, sin barra final, sin parámetros de tracking (los de contenido como `?v=` se conservan), `youtu.be/X` → `youtube.com/watch?v=X`, y los parámetros restantes ordenados alfabéticamente (para que `?a=1&b=2` = `?b=2&a=1`). Usa la clase `Uri` de .NET para descomponer la URL en partes en vez de manipular strings a mano.
-2. **Restricción UNIQUE en BD** (RF-DUP04, [AppDbContext.cs](backend/MediaOrganizer.Infrastructure/Persistence/AppDbContext.cs)): la columna `UrlNormalizada` tiene índice único — la "red de seguridad": aunque toda la lógica fallara, el INSERT de un duplicado es rechazado por SQLite. Detalle de SQLite: un índice UNIQUE admite múltiples NULL, así los archivos (que no tienen URL) no chocan entre sí.
+1. **Normalización canónica** ([UrlNormalizador.cs](backend/MediaOrganizer.Domain/Common/UrlNormalizer.cs)): convierte cada URL a una forma única — minúsculas, sin `www./m.`, sin barra final, sin parámetros de tracking (los de contenido como `?v=` se conservan), `youtu.be/X` → `youtube.com/watch?v=X`, y los parámetros restantes ordenados alfabéticamente (para que `?a=1&b=2` = `?b=2&a=1`). Usa la clase `Uri` de .NET para descomponer la URL en partes en vez de manipular strings a mano.
+2. **Restricción UNIQUE en BD** (RF-DUP04, [AppDbContext.cs](backend/MediaOrganizer.Infrastructure/Persistence/AppDbContext.cs)): la columna `NormalizedUrl` tiene índice único — la "red de seguridad": aunque toda la lógica fallara, el INSERT de un duplicado es rechazado por SQLite. Detalle de SQLite: un índice UNIQUE admite múltiples NULL, así los archivos (que no tienen URL) no chocan entre sí.
 3. **Backfill de migración** ([LinkService.BackfillUrlsNormalizadasAsync](backend/MediaOrganizer.Application/Services/LinkService.cs), invocado al arrancar en [Program.cs](backend/MediaOrganizer.API/Program.cs)): los links creados ANTES del feature no tienen el campo; al primer arranque se calcula para todos. **El caso interesante:** si dos links legados son duplicados entre sí, solo el más antiguo puede recibir el valor (el índice único no admite dos); el resto queda NULL y se resuelve con el botón "Eliminar duplicados", que detecta grupos calculando la normalización **al vuelo** (no confía solo en la columna). Es idempotente: en arranques siguientes no hay nada pendiente y no hace nada.
 
-**Decisión de diseño anotada:** a diferencia de las columnas sombra de búsqueda (§29, mantenidas automáticamente en `SaveChangesAsync`), `UrlNormalizada` se asigna **explícitamente** solo al crear el link. Motivo: si el override la recalculara siempre, un update cualquiera (ej. cambiar estrellas) sobre un duplicado legado con campo NULL intentaría asignarle un valor ya ocupado y explotaría la restricción UNIQUE en una operación que no tiene nada que ver. Lección: los datos derivados automáticos son cómodos, pero cuando llevan restricción de unicidad conviene controlarlos a mano.
+**Decisión de diseño anotada:** a diferencia de las columnas sombra de búsqueda (§29, mantenidas automáticamente en `SaveChangesAsync`), `NormalizedUrl` se asigna **explícitamente** solo al crear el link. Motivo: si el override la recalculara siempre, un update cualquiera (ej. cambiar estrellas) sobre un duplicado legado con campo NULL intentaría asignarle un valor ya ocupado y explotaría la restricción UNIQUE en una operación que no tiene nada que ver. Lección: los datos derivados automáticos son cómodos, pero cuando llevan restricción de unicidad conviene controlarlos a mano.
 
 **Dónde más.** La deduplicación al ingresar (lote + sistema, con desglose para el resumen) está en [LinkService.IngresarAsync](backend/MediaOrganizer.Application/Services/LinkService.cs); la limpieza con traslado de datos parciales (RF-DUP07), en `EliminarDuplicadosAsync` del mismo archivo.
 
@@ -509,7 +514,7 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 
 **Qué es.** El patrón **iniciar + polling**: `POST /api/descargas` arranca la tarea y responde al instante (**202 Accepted**); el frontend consulta `GET /api/descargas/actual` cada 600 ms para pintar el progreso; `POST /cancelar` la aborta.
 
-**Dónde.** [DescargaService.cs](backend/MediaOrganizer.Application/Services/DescargaService.cs), registrado como **singleton** a propósito — el PRD fija "una descarga a la vez" (4.5), así que UNA instancia para toda la app guarda el estado (`descargando → guardando → exito | error`), protegido con `lock` porque lo tocan varios hilos. El frontend consume todo con el hook [useDescargaVideo.ts](frontend/src/lib/useDescargaVideo.ts), compartido por inbox y links (misma regla DRY que `useCategorias`): el intervalo de polling **solo existe mientras hay descarga activa**.
+**Dónde.** [DownloadService.cs](backend/MediaOrganizer.Application/Services/DownloadService.cs), registrado como **singleton** a propósito — el PRD fija "una descarga a la vez" (4.5), así que UNA instancia para toda la app guarda el estado (`downloading → saving → success | error`), protegido con `lock` porque lo tocan varios hilos. El frontend consume todo con el hook [useVideoDownload.ts](frontend/src/lib/useVideoDownload.ts), compartido por inbox y links (misma regla DRY que `useCategories`): el intervalo de polling **solo existe mientras hay descarga activa**.
 
 **Dos técnicas dentro que valen estudio:**
 - **Singleton + Scoped no se mezclan directo:** el DbContext es Scoped (uno por request), pero este singleton vive para siempre. Para tocar la BD desde la tarea en segundo plano crea un **scope propio** con `IServiceScopeFactory` y saca de él un `IMediaItemService` fresco. Regla de .NET: un singleton jamás captura servicios scoped en el constructor (el contenedor de hecho lo prohíbe).
@@ -531,7 +536,7 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 
 3. **Tokens de cancelación ENLAZADOS** ([MediaItemService.ObtenerFechaPublicacionAsync](backend/MediaOrganizer.Application/Services/MediaItemService.cs)): cada consulta necesita DOS motivos para cancelarse — su propio timeout (30 s) **y** que el lote la cancele. `CancellationTokenSource.CreateLinkedTokenSource(ct)` + `CancelAfter(...)` combina ambos: el token resultante se dispara con el que ocurra primero. Y en el extractor, ese token está **registrado para matar el proceso yt-dlp** (`ct.Register(() => proceso.Kill(entireProcessTree: true))`), así una cancelación no deja un yt-dlp huérfano (bug que detecté probando y corregí).
 
-**El lote** ([ActualizacionFechasService.cs](backend/MediaOrganizer.Application/Services/ActualizacionFechasService.cs)) es el mismo patrón singleton + polling de la descarga (§34), pero en vez de una operación itera N links con un **`Task.Delay` de throttle entre cada uno** (RF-FP06): consultar 2000 links de golpe haría que las plataformas te bloqueen. Un detalle fino del bucle: la `OperationCanceledException` **no** se traga como "link fallido" — se deja propagar para que el lote termine limpio como "cancelado", mientras que cualquier *otro* error de un link sí se cuenta como fallido sin tumbar todo el proceso.
+**El lote** ([ActualizacionFechasService.cs](backend/MediaOrganizer.Application/Services/DatesUpdateService.cs)) es el mismo patrón singleton + polling de la descarga (§34), pero en vez de una operación itera N links con un **`Task.Delay` de throttle entre cada uno** (RF-FP06): consultar 2000 links de golpe haría que las plataformas te bloqueen. Un detalle fino del bucle: la `OperationCanceledException` **no** se traga como "link fallido" — se deja propagar para que el lote termine limpio como "cancelado", mientras que cualquier *otro* error de un link sí se cuenta como fallido sin tumbar todo el proceso.
 
 **Decisión de alcance:** en v1 solo se guarda la fecha, aunque el JSON de yt-dlp también trae título y autor. Guardarlos (y usar el título real en vez de la URL cruda) es un candidato inmediato a v2 — el costo de red ya está pagado en la misma llamada.
 
@@ -543,11 +548,11 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 
 **Recorrido recursivo (RF-REC01).** Un solo cambio de parámetro lo habilita: `Directory.EnumerateFiles(carpeta, "*", SearchOption.AllDirectories)` en [FileSystemService.cs](backend/MediaOrganizer.Infrastructure/Services/FileSystemService.cs) — de "solo primer nivel" a "todo el árbol". Sigue siendo *lazy* (no carga todo en memoria), y como la sincronización disco↔BD siempre comparó **rutas completas**, el resto del sistema no necesitó cambios. Lección: cuando el diseño usa identificadores completos desde el día uno, extender el alcance sale casi gratis.
 
-**La consecuencia que sí requirió diseño — exclusiones (RF-REC05):** con recursividad, si la carpeta organizada estuviera dentro del inbox, la app *re-escanearía lo ya clasificado*. Dos defensas: [InboxService](backend/MediaOrganizer.Application/Services/InboxService.cs) filtra todo lo que esté bajo el organizado o la papelera, y [ConfiguracionService](backend/MediaOrganizer.Application/Services/ConfiguracionService.cs) directamente rechaza configurar el organizado dentro del inbox (validar la configuración imposible es mejor que manejarla).
+**La consecuencia que sí requirió diseño — exclusiones (RF-REC05):** con recursividad, si la carpeta organizada estuviera dentro del inbox, la app *re-escanearía lo ya clasificado*. Dos defensas: [InboxService](backend/MediaOrganizer.Application/Services/InboxService.cs) filtra todo lo que esté bajo el organizado o la papelera, y [ConfiguracionService](backend/MediaOrganizer.Application/Services/SettingsService.cs) directamente rechaza configurar el organizado dentro del inbox (validar la configuración imposible es mejor que manejarla).
 
 **Limpieza de carpetas vacías (RF-REC03/REC04).** `LimpiarCarpetasVacias(carpeta, raiz)` sube por el árbol borrando carpetas vacías con TRES seguros: (1) verifica `EnumerateFileSystemEntries().Any()` antes de borrar; (2) `Directory.Delete(recursive: false)` **lanza** si la carpeta tiene contenido — doble seguro contra condiciones de carrera; (3) la comparación de rutas con la raíz corta el ascenso antes de tocar el inbox mismo. Detalle de orden: la limpieza corre **después** de confirmar la BD ([MediaItemService](backend/MediaOrganizer.Application/Services/MediaItemService.cs)) — si corriera antes y la BD fallara, el rollback (mover el archivo de vuelta) no tendría carpeta a dónde volver. Y es *cosmética*: va en un try/catch que nunca rompe la operación principal.
 
-**Papelera propia (RF-DEL01).** "Eliminar" dejó de ser `EnviarAPapelera` y pasó a ser el mismo `MoverArchivo` de siempre hacia la carpeta "Para eliminar" — **reutilización**: hereda gratis la regla anti-colisión "nunca sobrescribir". La ruta efectiva se calcula en UN lugar (`RutaParaEliminarEfectiva`: la configurada o el default `{organizado}\_Para eliminar`), y [PapeleraService](backend/MediaOrganizer.Application/Services/PapeleraService.cs) es un servicio chico y enfocado (SRP): info, abrir en Explorador, y "Vaciar" — que usa el viejo `EnviarAPapelera` como red de seguridad (Papelera de Windows = recuperable). El principio del PRD original se conserva: **la app jamás borra permanentemente**; ahora además el usuario controla el *cuándo*.
+**Papelera propia (RF-DEL01).** "Eliminar" dejó de ser `EnviarAPapelera` y pasó a ser el mismo `MoverArchivo` de siempre hacia la carpeta "Para eliminar" — **reutilización**: hereda gratis la regla anti-colisión "nunca sobrescribir". La ruta efectiva se calcula en UN lugar (`RutaParaEliminarEfectiva`: la configurada o el default `{organizado}\_Para eliminar`), y [PapeleraService](backend/MediaOrganizer.Application/Services/TrashService.cs) es un servicio chico y enfocado (SRP): info, abrir en Explorador, y "Vaciar" — que usa el viejo `EnviarAPapelera` como red de seguridad (Papelera de Windows = recuperable). El principio del PRD original se conserva: **la app jamás borra permanentemente**; ahora además el usuario controla el *cuándo*.
 
 ---
 
@@ -555,16 +560,16 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 
 *Agregado en v1.5 por el PRD "Espacios de trabajo". Por qué cambió: el usuario quería varias bibliotecas independientes (otros videos, otra data) eligiendo cuál usar desde la propia app, sin reiniciar.*
 
-**Qué es (conexión dinámica).** Hasta la v1.4, la cadena de conexión se fijaba UNA vez al arrancar (`AddDbContext(options => UseSqlite(cadenaFija))`). La v1.5 usa la sobrecarga que recibe el `IServiceProvider`: **cada petición** resuelve la conexión preguntándole al registro de espacios ([DependencyInjection.cs](backend/MediaOrganizer.Infrastructure/DependencyInjection.cs)). Como el `DbContext` es Scoped (uno por request), activar otro espacio hace que las peticiones siguientes abran la BD nueva — **cambio de biblioteca en caliente**. Activar = actualizar el registro + `Migrate()` + backfills idempotentes ([EspaciosService.cs](backend/MediaOrganizer.Application/Services/EspaciosService.cs)) — activar un espacio ES un "arranque" de esa biblioteca.
+**Qué es (conexión dinámica).** Hasta la v1.4, la cadena de conexión se fijaba UNA vez al arrancar (`AddDbContext(options => UseSqlite(cadenaFija))`). La v1.5 usa la sobrecarga que recibe el `IServiceProvider`: **cada petición** resuelve la conexión preguntándole al registro de espacios ([DependencyInjection.cs](backend/MediaOrganizer.Infrastructure/DependencyInjection.cs)). Como el `DbContext` es Scoped (uno por request), activar otro espacio hace que las peticiones siguientes abran la BD nueva — **cambio de biblioteca en caliente**. Activar = actualizar el registro + `Migrate()` + backfills idempotentes ([EspaciosService.cs](backend/MediaOrganizer.Application/Services/WorkspacesService.cs)) — activar un espacio ES un "arranque" de esa biblioteca.
 
-**Qué es (estado de aplicación vs. de negocio).** La lista de espacios **no puede vivir en la BD**: ¡es la que decide QUÉ BD usar! Vive en `espacios.json` junto a la app ([EspacioRegistroJson.cs](backend/MediaOrganizer.Infrastructure/Services/EspacioRegistroJson.cs)), detrás del puerto [IEspacioRegistro](backend/MediaOrganizer.Application/Interfaces/IEspacioRegistro.cs). Es la misma distinción que las herramientas de `tools/`: cosas DE la app, no DE una biblioteca. En el primer arranque el registro se siembra con "Personal" → la BD de `appsettings.json` (compatibilidad total: la cadena de conexión pasa a ser solo semilla).
+**Qué es (estado de aplicación vs. de negocio).** La lista de espacios **no puede vivir en la BD**: ¡es la que decide QUÉ BD usar! Vive en `espacios.json` junto a la app ([EspacioRegistroJson.cs](backend/MediaOrganizer.Infrastructure/Services/JsonWorkspaceRegistry.cs)), detrás del puerto [IEspacioRegistro](backend/MediaOrganizer.Application/Interfaces/IWorkspaceRegistry.cs). Es la misma distinción que las herramientas de `tools/`: cosas DE la app, no DE una biblioteca. En el primer arranque el registro se siembra con "Personal" → la BD de `appsettings.json` (compatibilidad total: la cadena de conexión pasa a ser solo semilla).
 
 **Tres detalles de seguridad/robustez que valen estudio:**
 - **Tokens atados a su espacio:** ambas BDs suelen tener un usuario con id 1, así que un JWT de "Personal" autenticaría en "Trabajo". Se resolvió con un claim `espacio` en el token ([JwtTokenGenerator.cs](backend/MediaOrganizer.Infrastructure/Services/JwtTokenGenerator.cs)) validado contra el espacio activo en `OnTokenValidated` ([Program.cs](backend/MediaOrganizer.API/Program.cs)): token de otro espacio → 401 → login. Las sesiones no se cruzan.
 - **Bloqueo por operaciones en curso (RF-E08):** una descarga en segundo plano abriría un scope DESPUÉS del cambio y escribiría en la BD equivocada; `EspaciosService` rechaza el cambio si hay descarga o lote activos.
-- **Pools de SQLite:** las conexiones pooleadas mantienen abiertos los `.db` de espacios anteriores (no podrías borrar el archivo de un espacio quitado). Al activar se llama `SqliteConnection.ClearAllPools()` ([MigradorBd.cs](backend/MediaOrganizer.Infrastructure/Services/MigradorBd.cs)). Este se encontró **probando**, no compilando: el `rm` del archivo de prueba falló con "Device or resource busy".
+- **Pools de SQLite:** las conexiones pooleadas mantienen abiertos los `.db` de espacios anteriores (no podrías borrar el archivo de un espacio quitado). Al activar se llama `SqliteConnection.ClearAllPools()` ([MigradorBd.cs](backend/MediaOrganizer.Infrastructure/Services/DbMigrator.cs)). Este se encontró **probando**, no compilando: el `rm` del archivo de prueba falló con "Device or resource busy".
 
-**El marcador de carpetas (RF-E09).** Un espacio no puede ver las BDs de los otros, así que la validación "esta carpeta ya la usa otro espacio" se hace con un archivo `.organizador-espacio` escrito dentro del inbox/organizado al guardar configuración ([ConfiguracionService.cs](backend/MediaOrganizer.Application/Services/ConfiguracionService.cs)): si el marcador nombra a otro espacio → 409 con el dueño y una sugerencia; el frontend ofrece "continuar de todos modos" reenviando con la confirmación puesta (dos requests, patrón advertir-confirmar). El escaneo del inbox excluye el marcador.
+**El marcador de carpetas (RF-E09).** Un espacio no puede ver las BDs de los otros, así que la validación "esta carpeta ya la usa otro espacio" se hace con un archivo `.organizador-espacio` escrito dentro del inbox/organizado al guardar configuración ([ConfiguracionService.cs](backend/MediaOrganizer.Application/Services/SettingsService.cs)): si el marcador nombra a otro espacio → 409 con el dueño y una sugerencia; el frontend ofrece "continuar de todos modos" reenviando con la confirmación puesta (dos requests, patrón advertir-confirmar). El escaneo del inbox excluye el marcador.
 
 ---
 
@@ -618,7 +623,7 @@ y servirlo con `File(stream, contentType, enableRangeProcessing: true)` — que 
 *Agregado en v1.8 (PRD categorías-iconos + clasificación rápida). Buen ejemplo de dónde vive cada tipo de estado y cómo se derivan valores sin re-consultar.*
 
 **Dónde vive cada dato (la decisión de fondo).** El feature agregó tres "estados" nuevos y cada uno fue a su lugar natural:
-- El **emoji de la categoría** es dato de negocio → **BD** (columna `Icono`, [Categoria.cs](backend/MediaOrganizer.Domain/Entities/Categoria.cs)); viaja en el DTO como cualquier otro campo.
+- El **emoji de la categoría** es dato de negocio → **BD** (columna `Icon`, [Category.cs](backend/MediaOrganizer.Domain/Entities/Category.cs)); viaja en el DTO como cualquier otro campo.
 - El **toggle "clasificación rápida"** y el **orden de los botones** son preferencias de *interfaz*, no de negocio → **localStorage** ([InboxPage.tsx](frontend/src/features/inbox/InboxPage.tsx)). No tiene sentido migrarlos a la BD ni sincronizarlos entre espacios: son de "este navegador, este usuario". Misma distinción que en §37 (estado de app vs. de negocio), ahora del lado del frontend.
 
 **Persistir en localStorage con hooks.** El patrón: leer el valor inicial en el *initializer* de `useState` (una función, para leerlo solo una vez) y escribirlo con un `useEffect` que depende de ese estado:
@@ -638,6 +643,100 @@ const categoriasOrdenadas = useMemo(() => {
 `useMemo` recalcula solo cuando cambia una dependencia; entre renders idénticos devuelve la misma lista (evita reordenar en cada tecleo). Regla general: **si un valor se puede calcular de otros que ya tienes, derívalo — no lo guardes en un estado paralelo** (una copia que se desincroniza es una fuente de bugs).
 
 **La lógica del modo rápido, en una línea legible.** `const rapidaActiva = rapida && esVideo;` concentra la regla del PRD (el modo solo aplica a videos, RF-IC05/06) en un solo valor derivado que gobierna todo: si el toggle se puede editar, si el clic en la categoría clasifica o solo selecciona, y si se muestra el botón grande de Clasificar. Un concepto del dominio → un nombre → usado en varios lugares, en vez de repetir `rapida && actual?.tipo === 'video'` esparcido.
+
+---
+
+## 41. Renombrar un sistema vivo: migraciones de datos y el idioma como capa
+
+**Qué es.** v1.10 renombró el sistema entero de español a inglés — código, esquema
+de BD y contrato HTTP — con **15.151 items reales** dentro y sin perder ninguno.
+No es un concepto de librería, sino una técnica: cómo se cambia algo transversal
+en un sistema que ya tiene datos y usuarios.
+
+**Por qué importa.** Es el tipo de cambio que parece mecánico (*"buscar y
+reemplazar"*) y no lo es, porque toca cuatro capas que se sincronizan solas
+**solo si tú las sincronizas**: el código, la base, el contrato con el frontend y
+los datos ya guardados.
+
+### 41.1 Una migración de esquema que EF no puede escribir
+
+El scaffolding de EF compara el modelo nuevo contra el snapshot anterior. Ante un
+renombrado ve *"desapareció la tabla `Categorias`, apareció `Categories`"* y
+genera `DropTable` + `CreateTable`. **Eso borra los datos.**
+
+La solución es escribir el cuerpo a mano con las operaciones que sí preservan
+datos, conservando lo autogenerado que sirve (el `.Designer.cs` y el snapshot):
+
+```csharp
+migrationBuilder.RenameTable(name: "Categorias", newName: "Categories");
+migrationBuilder.RenameColumn(name: "Tipo", table: "Items", newName: "Type");
+```
+
+**Detalle no obvio:** la tabla de `MediaItem` se llama `Items`, no `MediaItems`.
+EF toma el nombre del **`DbSet`**, no del tipo.
+
+Ver [la migración](backend/MediaOrganizer.Infrastructure/Migrations/20260716181758_RenombradoEsquemaIngles.cs).
+
+### 41.2 El esquema no es lo único que hay que migrar: los DATOS también
+
+Aquí está la trampa. Los enums se persisten con `HasConversion<string>()`, así que
+lo guardado no es un número: es **el nombre del miembro del enum**.
+
+```csharp
+e.Property(i => i.Type).HasConversion<string>();  // guarda "Imagen", no 2
+```
+
+Renombrar `ItemType.Imagen` → `ItemType.Image` cambia el código, pero las
+15.151 filas siguen diciendo `'Imagen'` — y EF lanza excepción al materializarlas.
+La migración debe llevar **SQL de datos** además del de esquema:
+
+```csharp
+migrationBuilder.Sql("UPDATE Items SET Type = 'Image' WHERE Type = 'Imagen';");
+```
+
+> **El `;` no es decorativo.** EF añade el terminador a las operaciones que genera
+> él, pero inserta el texto de `Sql(...)` **verbatim**. Sin `;`, `dotnet ef
+> migrations script` produce SQL inválido. Con `database update` no se nota
+> (cada comando va suelto), así que el fallo aparece justo cuando ibas a desplegar.
+
+**Lección general:** una conversión de valor (`HasConversion`, JSON serializado,
+enums como texto) convierte cualquier renombrado del código en una **migración de
+datos**. Si algo se guarda como texto derivado de un nombre, ese nombre es parte
+del esquema aunque no lo parezca.
+
+### 41.3 El idioma es una capa con su propia frontera
+
+La convención adoptada — **código en inglés, comentarios y UI en español** — obliga
+a decidir, para cada cadena, de qué lado está. Y las herramientas no saben hacerlo:
+
+Un `sed 's/\bestado\b/status/g'` no distingue una variable de un texto de botón.
+Resultado real de v1.10: `"Cola de pending"`, `"📅 Actualizar dates"`,
+`"Convertir en video y classify"` — **todo compilaba y `tsc` pasaba limpio**,
+porque nadie revisa el contenido de los strings.
+
+**Qué funcionó** (ver también [COMANDOS §14.7](COMANDOS.md#147-el-bug-que-ningún-compilador-vio)):
+1. Renombrar **solo identificadores compuestos** con `sed` (`_estadoDescarga`,
+   `LimpiarOrigenSiQuedoVacio`): no aparecen en prosa española.
+2. Los términos ambiguos (`estado`, `nombre`, `ruta`), a mano.
+3. Tras cada reemplazo, revisar el diff **filtrando solo comentarios y cadenas**.
+4. Al final, un barrido que busque **palabras inglesas dentro de texto español**
+   — que es exactamente lo que un compilador nunca verá.
+
+### 41.4 Inventariar lo que no sospechas
+
+El inventario inicial buscaba una lista de palabras (`categoria`, `nombre`,
+`ruta`…) y **se saltó un archivo entero**: `Pbkdf2PasswordHasher.cs`, con
+`Iteraciones`, `TamanoSal`, `sal`, `partes`, `hashEsperado`. Ninguna de esas
+palabras estaba en la lista.
+
+**Lección:** para responder *"¿queda algo?"*, extraer **todos** los identificadores
+y filtrar después. Buscar lo que esperas encontrar solo confirma tus sospechas.
+
+> Nota sobre datos derivados: el hash de contraseña se guarda como
+> `{iteraciones}.{sal}.{hash}` — lo almacenado es el **valor** `100000`, no el
+> nombre de la constante. Por eso renombrar `Iteraciones` → `Iterations` **no**
+> invalida las contraseñas. Saber qué se guarda (valor vs. nombre) es la
+> diferencia entre un renombrado seguro y una migración de datos.
 
 ---
 
@@ -662,7 +761,7 @@ const categoriasOrdenadas = useMemo(() => {
 | **v1.2** — Motor de descarga | yt-dlp + ffmpeg en `tools/` dentro del proyecto (consultado): sin tocar el sistema, reversible (§33) |
 | **v1.2** — Limpieza de duplicados | Solo bajo demanda con el botón, nunca automática (consultado); se conserva el más antiguo (propuesta del PRD) |
 | **v1.2** — Calidad de descarga | Tope 1080p (propuesta del PRD aceptada), 500 MB y 60 s de timeout, configurables en appsettings |
-| **v1.2** — UrlNormalizada | Asignación explícita (no automática en SaveChanges) para no chocar con el índice UNIQUE en updates ajenos (§32) |
+| **v1.2** — NormalizedUrl | Asignación explícita (no automática en SaveChanges) para no chocar con el índice UNIQUE en updates ajenos (§32) |
 | **v1.3** — Fecha de publicación | Vía yt-dlp metadatos + respaldo Open Graph, sin librería nueva; solo la fecha en v1 (título/autor a v2) (§35) |
 | **v1.3** — Lote de fechas | Solo bajo demanda, con throttle entre links para no gatillar bloqueos; no reintenta los "sin fecha", sí los que fallan por red |
 | **v1.4** — Estrategia de borrado | Carpeta "Para eliminar" propia de la app en vez de la Papelera de Windows (consultado); el usuario vacía manualmente; "Vaciar → Papelera" como red de seguridad (§36) |
@@ -674,3 +773,9 @@ const categoriasOrdenadas = useMemo(() => {
 | **v1.8** — Iconos de categoría | Emoji asignable por categoría (consultado), con selector de paleta curada sin librería nueva (§40) |
 | **v1.8** — Orden de botones | Alfabético por defecto + control "Más usadas"; "último usado" descartado por romper la memoria muscular (consultado) |
 | **v1.8** — Preferencias de clasificar | Toggle rápido y orden en localStorage (de interfaz, no de negocio); el rápido solo aplica a videos (§40) |
+| **v1.10** — Idioma del código | Inglés en código, esquema y contrato HTTP; español en comentarios educativos y UI; documentación bilingüe (decidido por el usuario) (§41) |
+| **v1.10** — Migración del esquema | Escrita a mano con `RenameTable`/`RenameColumn`: el scaffolding de EF generaba `DropTable`+`CreateTable` y habría borrado los 15.151 items (§41.1) |
+| **v1.10** — Nombres propios | NO se traducen: `Organizador`/`MediaOrganizer`, `organizador.db`, `espacios.json`, `_Para eliminar`, `.organizador-espacio` y las claves `organizador_token`/`organizador_email`. Son el nombre del producto o archivos que ya existen en el disco del usuario |
+| **v1.10** — Palabras de dictado | `hashtag` y `etiqueta` siguen en español en `DICTATION_REGEX`: son lo que el usuario **pronuncia**, no código |
+| **v1.10** — Novedades históricas | Las secciones v1.1–v1.9 conservan los nombres de su época (son el registro de lo que pasó); el README trae la tabla de equivalencias |
+| **v1.10** — Documentación bilingüe | Un `.en.md` por documento (decidido por el usuario), asumiendo el riesgo de que dos copias diverjan — el mismo que la metodología advierte |

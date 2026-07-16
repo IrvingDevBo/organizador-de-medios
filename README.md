@@ -1,5 +1,7 @@
 # 📁 Organizador Personal de Medios
 
+> 🇬🇧 English version: [README.en.md](README.en.md) · 📸 Estado actual del sistema: [ESTADO-DEL-SISTEMA.md](ESTADO-DEL-SISTEMA.md)
+
 Aplicación web **local** para organizar videos, imágenes y links acumulados de WhatsApp: revisas tu carpeta *inbox*, asignas categoría y estrellas, y la app **mueve físicamente** cada archivo a su carpeta de categoría, registrando los metadatos en una base SQLite.
 
 > **🆕 v1.1 (julio 2026):** descripciones con **dictado por voz** y **#hashtags** que se vuelven etiquetas filtrables, **búsqueda ampliada** en la biblioteca (texto + etiquetas, en vivo y sin acentos) y **convertir un link en video** adjuntando el archivo descargado. Ver la sección [Novedades v1.1](#novedades-v11) y los PRDs en `docs/prd/`.
@@ -17,6 +19,8 @@ Aplicación web **local** para organizar videos, imágenes y links acumulados de
 > **🔧 v1.7 (julio 2026):** **fix del auto-bloqueo** — clasificar un video mientras se reproducía fallaba con "archivo en uso": el bloqueado era el propio streaming de la app. Ver [Novedades v1.7](#novedades-v17--fix-clasificar-mientras-el-video-se-reproduce).
 >
 > **🆕 v1.8 (julio 2026):** **categorías como botones-icono** (emoji + nombre) y **clasificación rápida** — con el toggle activo, tocar una categoría clasifica un video al instante. Ver [Novedades v1.8](#novedades-v18--categor%C3%ADas-icono-y-clasificaci%C3%B3n-r%C3%A1pida).
+>
+> **🔤 v1.10 (julio 2026):** **renombrado ES → EN** — el código, el esquema de la base y el contrato HTTP pasan a inglés; los comentarios y la interfaz siguen en español. Sin features nuevas. **Tendrás que iniciar sesión otra vez.** Ver [Novedades v1.10](#novedades-v110--renombrado-es--en).
 
 - **Backend:** .NET 8 (ASP.NET Core Web API) · Clean Architecture · EF Core + SQLite · JWT · Swagger
 - **Frontend:** React 19 + Vite + TypeScript · arquitectura por features · axios · Context API · **Mantine** (UI)
@@ -136,28 +140,36 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:5058/api/inbox
 
 | Método y ruta | Qué hace |
 |---|---|
+> 🔤 **Las rutas están en inglés desde v1.10.** Si vienes de una versión anterior,
+> la tabla de equivalencias está en [Novedades v1.10](#novedades-v110--renombrado-es--en).
+
+| Método y ruta | Qué hace |
+|---|---|
 | `POST /api/auth/register` · `POST /api/auth/login` | Obtener token JWT (públicos) |
-| `GET/PUT /api/configuracion` | Rutas de inbox y carpeta organizada |
-| `GET/POST /api/categorias` · `PUT/DELETE /api/categorias/{id}` | CRUD de categorías (con carpeta física) |
+| `GET/PUT /api/settings` | Rutas de inbox y carpeta organizada |
+| `GET/POST /api/categories` · `PUT/DELETE /api/categories/{id}` | CRUD de categorías (con carpeta física) |
 | `GET /api/inbox` | Escanear inbox y sincronizar con la BD |
-| `POST /api/items/{id}/clasificar` | Clasificar/reclasificar (mueve el archivo) |
-| `POST /api/items/{id}/pendiente` | Dejar un link pendiente |
-| `PUT /api/items/{id}/estrellas` | Cambiar calificación |
-| `DELETE /api/items/{id}` | Eliminar (archivo → papelera de Windows) |
-| `POST /api/items/{id}/abrir-ubicacion` | Abrir el Explorador con el archivo |
-| `POST /api/links` · `GET /api/links/pendientes` | Ingresar links / cola de pendientes |
-| `GET /api/biblioteca?categoriaId&estrellasMin&tipo&q` | Búsqueda con filtros — v1.1: `q` acepta términos AND y `#etiquetas` |
+| `POST /api/items/{id}/classify` | Clasificar/reclasificar (mueve el archivo) |
+| `POST /api/items/{id}/pending` | Dejar un link pendiente |
+| `PUT /api/items/{id}/stars` | Cambiar calificación |
+| `DELETE /api/items/{id}` | Eliminar (archivo → carpeta "Para eliminar", v1.4) |
+| `POST /api/items/{id}/open-location` | Abrir el Explorador con el archivo |
+| `POST /api/links` · `GET /api/links/pending` | Ingresar links / cola de pendientes |
+| `GET /api/library?categoryId&minStars&type&q` | Búsqueda con filtros — v1.1: `q` acepta términos AND y `#etiquetas` |
 | `GET /api/media/{id}?access_token=...` | Streaming de video/imagen (range requests) |
-| `GET /api/etiquetas` 🆕 | Etiquetas existentes con conteo de uso (v1.1) |
-| `PUT /api/items/{id}/descripcion` 🆕 | Editar descripción; re-sincroniza etiquetas (v1.1) |
-| `POST /api/items/{id}/convertir-a-video` 🆕 | Convierte un link en video: multipart con archivo + clasificación (v1.1) |
-| `GET /api/links/duplicados` · `POST /api/links/eliminar-duplicados` 🆕 | Conteo y limpieza de links duplicados (v1.2) |
-| `GET /api/descargas/motor` 🆕 | ¿Está disponible yt-dlp + ffmpeg? (v1.2) |
-| `POST /api/descargas` · `GET /api/descargas/actual` · `POST /api/descargas/cancelar` 🆕 | Descarga directa: iniciar / progreso por polling / cancelar (v1.2) |
-| `POST /api/items/{id}/fecha-publicacion` 🆕 | Obtiene la fecha de publicación de un link (v1.3) |
-| `POST /api/fechas/actualizar` · `GET /api/fechas/actual` · `POST /api/fechas/cancelar` 🆕 | Lote de fechas: iniciar / progreso / cancelar (v1.3) |
-| `GET /api/papelera` · `POST /api/papelera/abrir` · `POST /api/papelera/vaciar` 🆕 | Carpeta "Para eliminar": info / abrir en Explorador / vaciar (v1.4) |
-| `GET /api/espacios` · `POST /api/espacios` · `POST /api/espacios/activar` · `PUT/DELETE /api/espacios/{nombre}` 🆕 | Espacios de trabajo: listar / crear / activar / renombrar / quitar — anónimos, el login los usa antes de autenticar (v1.5) |
+| `GET /api/tags` | Etiquetas existentes con conteo de uso (v1.1) |
+| `PUT /api/items/{id}/description` | Editar descripción; re-sincroniza etiquetas (v1.1) |
+| `POST /api/items/{id}/convert-to-video` | Convierte un link en video: multipart (`file`, `categoryId`, `stars`, `description`) (v1.1) |
+| `GET /api/links/duplicates` · `POST /api/links/remove-duplicates` | Conteo y limpieza de links duplicados (v1.2) |
+| `GET /api/downloads/engine` | ¿Está disponible yt-dlp + ffmpeg? (v1.2) |
+| `POST /api/downloads` · `GET /api/downloads/current` · `POST /api/downloads/cancel` | Descarga directa: iniciar / progreso por polling / cancelar (v1.2) |
+| `POST /api/items/{id}/published-date` | Obtiene la fecha de publicación de un link (v1.3) |
+| `POST /api/dates/update` · `GET /api/dates/current` · `POST /api/dates/cancel` | Lote de fechas: iniciar / progreso / cancelar (v1.3) |
+| `GET /api/trash` · `POST /api/trash/open` · `POST /api/trash/empty` | Carpeta "Para eliminar": info / abrir en Explorador / vaciar (v1.4) |
+| `GET /api/workspaces` · `POST /api/workspaces` · `POST /api/workspaces/activate` · `PUT/DELETE /api/workspaces/{name}` | Espacios de trabajo: listar / crear / activar / renombrar / quitar — anónimos, el login los usa antes de autenticar (v1.5) |
+
+**Valores del JSON** (v1.10): `type` es `video|image|link|file` y `status` es
+`inbox|pending|classified|missing`.
 
 ---
 
@@ -169,46 +181,55 @@ D:\Organizador\
 │   ├── MediaOrganizer.slnx              ← solución .NET
 │   ├── dotnet-tools.json                ← herramienta local dotnet-ef
 │   ├── MediaOrganizer.Domain\           ← CAPA 1: núcleo (sin dependencias)
-│   │   ├── Entities\                    ←   Usuario, Categoria, MediaItem, Configuracion
-│   │   ├── Enums\                       ←   TipoItem, EstadoItem
+│   │   ├── Entities\                    ←   User, Category, MediaItem, Settings, Tag, ItemTag…
+│   │   ├── Enums\                       ←   ItemType, ItemStatus
+│   │   ├── Common\                      ←   TextNormalizer, UrlNormalizer (funciones puras)
 │   │   └── Interfaces\                  ←   IRepository<T>, repos específicos, IUnitOfWork
 │   ├── MediaOrganizer.Application\      ← CAPA 2: casos de uso
 │   │   ├── Common\                      ←   excepciones, JwtSettings, formatos soportados
 │   │   ├── DTOs\                        ←   objetos de entrada/salida de la API
-│   │   ├── Interfaces\                  ←   IFileSystemService, IJwtTokenGenerator, IPasswordHasher
+│   │   ├── Interfaces\                  ←   IFileSystemService, IJwtTokenGenerator, IPasswordHasher…
 │   │   ├── Mapping\                     ←   mapeo entidad→DTO (métodos de extensión)
-│   │   ├── Services\                    ←   Auth, Inbox, Categorías, Items, Links, Biblioteca, Config
+│   │   ├── Services\                    ←   Auth, Inbox, Category, MediaItem, Link, Library, Settings…
 │   │   ├── Validators\                  ←   reglas FluentValidation
 │   │   └── DependencyInjection.cs       ←   registro DI de la capa
 │   ├── MediaOrganizer.Infrastructure\   ← CAPA 3: implementaciones concretas
 │   │   ├── Persistence\                 ←   AppDbContext (EF Core), repositorios, UnitOfWork
 │   │   ├── Migrations\                  ←   migraciones Code First
-│   │   ├── Services\                    ←   FileSystemService (disco/papelera), JWT, PBKDF2
+│   │   ├── Services\                    ←   FileSystemService (disco/papelera), JWT, PBKDF2, yt-dlp
 │   │   └── DependencyInjection.cs
 │   └── MediaOrganizer.API\              ← CAPA 4: HTTP
-│       ├── Controllers\                 ←   Auth, Configuracion, Categorias, Inbox, Items, Links, Biblioteca, Media
+│       ├── Controllers\                 ←   Auth, Settings, Categories, Inbox, Items, Links, Library, Media…
 │       ├── Middleware\                  ←   ExceptionHandlingMiddleware (errores globales)
 │       ├── Program.cs                   ←   composition root: DI + JWT + Swagger + pipeline
-│       ├── appsettings.json             ←   conexión SQLite, clave JWT, CORS
-│       └── organizador.db               ←   (se crea al arrancar) LA base de datos
+│       ├── appsettings.json             ←   conexión SQLite, clave JWT, CORS, Downloads
+│       ├── espacios.json                ←   (no versionado) registro de espacios de trabajo
+│       └── organizador.db               ←   (no versionado) LA base de datos
 ├── frontend\
 │   └── src\
 │       ├── main.tsx                     ← entry point (MantineProvider + Router + AuthProvider)
 │       ├── theme.ts                     ← tema de Mantine (color, radios, fuente)
 │       ├── App.tsx                      ← definición de rutas (públicas y protegidas)
 │       ├── types.ts                     ← tipos espejo de los DTOs del backend
-│       ├── lib\apiClient.ts             ← axios + interceptores JWT (servicio central de API)
-│       ├── components\                  ← compartidos: Layout, StarRating, MediaPreview
+│       ├── lib\                         ← apiClient (axios + interceptores JWT) y APIs compartidas
+│       ├── components\                  ← compartidos: Layout, StarRating, MediaPreview, DescriptionInput
 │       └── features\                    ← ARQUITECTURA POR FEATURES
 │           ├── auth\                    ←   AuthContext, useAuth, ProtectedRoute, Login/Register
-│           ├── configuracion\           ←   página + servicio
-│           ├── categorias\              ←   página + servicio + useCategorias
+│           ├── settings\                ←   página + servicio
+│           ├── categories\              ←   página + servicio + useCategories
 │           ├── inbox\                   ←   página + servicio + useInbox (flujo de revisión)
 │           ├── links\                   ←   ingreso + import .txt + cola de pendientes
-│           └── biblioteca\              ←   página + servicio + useBiblioteca (filtros)
+│           └── library\                 ←   página + servicio + useLibrary (filtros)
 ├── README.md                            ← este archivo
-└── CONCEPTOS.md                         ← guía de todos los conceptos y patrones usados
+├── ESTADO-DEL-SISTEMA.md                ← el snapshot: qué existe hoy (se reescribe cada fase)
+├── CONCEPTOS.md                         ← guía de todos los conceptos y patrones usados
+├── ARQUITECTURA.md                      ← diagramas (Mermaid) y responsabilidades
+├── COMANDOS.md                          ← todos los comandos + bugs instructivos
+└── INVENTARIO-DOCUMENTOS.md             ← qué documento sirve para qué
 ```
+
+> Los nombres de carpeta del frontend están en inglés desde v1.10; el backend ya
+> lo estaba. Ver [Novedades v1.10](#novedades-v110--renombrado-es--en).
 
 Cada *feature* del frontend agrupa **sus** componentes, hooks, servicios y tipos: para entender o modificar "links", todo está en `features/links/`.
 
@@ -428,6 +449,54 @@ Explicación del concepto (handles y `FileShare` en Windows) en [CONCEPTOS.md §
 - **Las categorías se movieron a una franja horizontal DEBAJO del video** (junto con el toggle ⚡ y el control de orden A-Z/Más usadas). Optimiza el recorrido ojo→mouse: ves el contenido y tocas la categoría justo abajo. La franja usa `wrap`, así que los botones **se acomodan solos al ancho de la pantalla** (y en pantallas angostas la grilla ya apilaba las columnas).
 - **Con el modo rápido activo, el botón 🗑 Eliminar también aparece junto al video**: el ciclo completo de revisión (clasificar de un toque o descartar) ocurre sin viajar al panel. En modo normal, Eliminar sigue en el panel derecho (no se duplica).
 - El panel derecho quedó más liviano: estrellas, descripción y las acciones del flujo normal.
+
+---
+
+## Novedades v1.10 — renombrado ES → EN
+
+> Cambio **transversal**: el código, el esquema de la base y el contrato HTTP pasan a inglés. Cero features nuevas y cero cambios de comportamiento. Si eres usuario, lo único que notarás es que **tienes que iniciar sesión otra vez**.
+
+### La convención adoptada
+
+| Qué | Idioma |
+|---|---|
+| Código: tipos, miembros, variables, nombres de archivo, rutas HTTP, esquema de BD | **inglés** |
+| Comentarios educativos | **español** |
+| Textos de la interfaz | **español** |
+| Documentación | **bilingüe** (`.md` / `.en.md`) |
+
+**No se traducen los nombres propios:** `Organizador`/`MediaOrganizer` (el producto), `organizador.db`, `espacios.json`, la carpeta `_Para eliminar` y el marcador `.organizador-espacio` (ya existen en tu disco), y las claves `organizador_token`/`organizador_email` de localStorage.
+
+### Equivalencias (para leer las Novedades anteriores)
+
+Las secciones **Novedades v1.1 … v1.9** son el registro histórico y **conservan los nombres de su época** a propósito. Esta tabla las traduce:
+
+| Antes | Ahora |
+|---|---|
+| Tablas `Usuarios`, `Categorias`, `Configuraciones`, `Etiquetas`, `ItemEtiquetas`, `CamposCategoria`, `ItemValoresCampo` | `Users`, `Categories`, `Settings`, `Tags`, `ItemTags`, `CategoryFields`, `ItemFieldValues` (`Items` no cambió) |
+| Columnas `Tipo`, `Nombre`, `Estado`, `Estrellas`, `RutaActual`, `CategoriaId` | `Type`, `Name`, `Status`, `Stars`, `CurrentPath`, `CategoryId` |
+| `Descripcion`, `DescripcionNormalizada`, `NombreNormalizado`, `UrlOrigen`, `UrlNormalizada` | `Description`, `NormalizedDescription`, `NormalizedName`, `SourceUrl`, `NormalizedUrl` |
+| `FechaIngreso`, `FechaClasificacion`, `FechaPublicacion`, `FechaPublicacionConsultada` | `AddedAt`, `ClassifiedAt`, `PublishedAt`, `PublishedAtChecked` |
+| `RutaInbox`, `RutaOrganizado`, `RutaParaEliminar` | `InboxPath`, `OrganizedPath`, `ToDeletePath` |
+| Rutas `api/categorias`, `api/biblioteca`, `api/configuracion`, `api/etiquetas`, `api/espacios`, `api/descargas`, `api/fechas`, `api/papelera` | `api/categories`, `api/library`, `api/settings`, `api/tags`, `api/workspaces`, `api/downloads`, `api/dates`, `api/trash` |
+| Valores `"imagen"`, `"archivo"`, `"pendiente"`, `"clasificado"`, `"faltante"` | `"image"`, `"file"`, `"pending"`, `"classified"`, `"missing"` |
+
+### Qué se hizo
+
+- **Migración `RenombradoEsquemaIngles`**, escrita **a mano**: `RenameTable`/`RenameColumn` en vez del scaffolding automático de EF, que generaba `DropTable`+`CreateTable` y habría **borrado los 15.151 items reales**. Incluye además SQL de datos, porque los enums se guardan como texto.
+- **Contrato HTTP** completo en inglés: rutas, propiedades y **valores** (`phase: "downloading"`, `status: "fetched"`, `reason: "batch"`…).
+- **Claim JWT** `espacio` → `workspace`, y claves de localStorage `clasif_*` → `classify_*`. Por eso hay que volver a entrar.
+- **`appsettings.json`**: sección `Descargas` → `Downloads`. De paso se arregló `Jwt.ExpiracionHoras`, que ya no ligaba con `ExpirationHours` (caía al valor por defecto en silencio).
+- **Frontend** completo, incluidos nombres de archivo y carpeta (`biblioteca/` → `library/`…).
+
+### Si actualizas desde una versión anterior
+
+1. **Respalda tus `.db` antes de nada** (copiar los archivos basta).
+2. Arranca la app: la migración se aplica sola a la BD del espacio activo.
+3. **Activa cada uno de tus otros espacios** una vez, para que también se migren.
+4. Vuelve a iniciar sesión.
+
+> ⚠️ Si necesitas volver atrás con `git`, **restaura también las `.db` del respaldo**: el esquema ya está en inglés y el código anterior espera columnas en español.
 
 ---
 

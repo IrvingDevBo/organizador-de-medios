@@ -1,5 +1,9 @@
 # 🏛️ ARQUITECTURA.md — Diagramas y explicación de la arquitectura
 
+> 🇬🇧 English version: [ARQUITECTURA.en.md](ARQUITECTURA.en.md)
+>
+> 🔤 **Nota v1.10.** Las secciones **1–9 describen el sistema de hoy** (nombres en inglés). Las secciones **10–14 son historia** y conservan los nombres de su época a propósito; la tabla de equivalencias está en el [README](README.md#novedades-v110--renombrado-es--en).
+
 Documento de estudio: explica **qué arquitectura** se usó en el backend y en el frontend, **cómo se comunican**, **qué elementos** hay en cada parte, y **por qué** se implementó así.
 
 > **Cómo ver los diagramas.** Están escritos en **Mermaid** (texto que se convierte en diagrama). Se ven renderizados:
@@ -27,6 +31,7 @@ Documento de estudio: explica **qué arquitectura** se usó en el backend y en e
 12. [🆕 Cambios v1.3 — fecha de publicación: reutilizar en vez de agregar](#12-cambios-v13--fecha-de-publicación-reutilizar-en-vez-de-agregar)
 13. [🆕 Cambios v1.4 — el ciclo de vida completo del archivo](#13-cambios-v14--el-ciclo-de-vida-completo-del-archivo)
 14. [🆕 Cambios v1.5 — espacios de trabajo: la conexión deja de ser constante](#14-cambios-v15--espacios-de-trabajo-la-conexión-deja-de-ser-constante)
+15. [🔤 Cambios v1.10 — el renombrado que atravesó las cuatro capas](#15-cambios-v110--el-renombrado-que-atravesó-las-cuatro-capas)
 
 ---
 
@@ -114,7 +119,7 @@ flowchart TB
 
 | Capa | Contiene | Depende de | Regla |
 |---|---|---|---|
-| 🔴 **Domain** | Entidades (`MediaItem`, `Categoria`, `Usuario`), enums, interfaces de repositorio | **Nada** | Cero paquetes externos. Es puro negocio. |
+| 🔴 **Domain** | Entidades (`MediaItem`, `Category`, `User`), enums, interfaces de repositorio | **Nada** | Cero paquetes externos. Es puro negocio. |
 | 🟡 **Application** | Servicios (casos de uso), DTOs, validadores, **interfaces** de servicios (`IFileSystemService`, `IJwtTokenGenerator`) | Solo Domain | Define *qué* hace la app, no *cómo*. |
 | 🟢 **Infrastructure** | EF Core + SQLite, acceso a disco, JWT, hashing | Application (y Domain) | *Implementa* las interfaces. Aquí viven los "detalles". |
 | 🔵 **API** | Controladores, middleware, `Program.cs` | Todas | La puerta HTTP. Ensambla todo (composition root). |
@@ -184,9 +189,9 @@ flowchart TB
         AUTH["auth/<br/>Context · hooks · Login · Register"]
         INBOX["inbox/<br/>Page · useInbox · service"]
         LINKS["links/<br/>Page · service"]
-        BIB["biblioteca/<br/>Page · useBiblioteca · service"]
-        CAT["categorias/<br/>Page · useCategorias · service"]
-        CFG["configuracion/<br/>Page · service"]
+        BIB["library/<br/>Page · useLibrary · service"]
+        CAT["categories/<br/>Page · useCategories · service"]
+        CFG["settings/<br/>Page · service"]
     end
 
     LAYOUT --> FEATURES
@@ -213,7 +218,7 @@ El patrón que se repite en todas las features: **la lógica baja en capas**, ig
 ```mermaid
 flowchart LR
     PAGE["🖼️ Componente/Page<br/>(solo renderiza)"]
-    HOOK["🪝 custom hook<br/>(useInbox, useBiblioteca)"]
+    HOOK["🪝 custom hook<br/>(useInbox, useLibrary)"]
     SVC["📡 service<br/>(inboxService)"]
     AX["🔌 apiClient<br/>(axios central)"]
     API["backend"]
@@ -252,13 +257,13 @@ sequenceDiagram
     participant DB as SQLite
 
     U->>UI: clic "✔ Clasificar y mover"
-    UI->>H: clasificar(id, categoriaId, estrellas)
-    H->>S: clasificar(...)
-    S->>AX: POST /api/items/{id}/clasificar
+    UI->>H: classify(id, categoryId, stars)
+    H->>S: classify(...)
+    S->>AX: POST /api/items/{id}/classify
     Note over AX: interceptor añade<br/>Authorization: Bearer <JWT>
     AX->>C: HTTP POST + JSON (DTO)
-    C->>SV: ClasificarAsync(id, request)
-    SV->>FS: MoverArchivo (1º el disco)
+    C->>SV: ClassifyAsync(id, request)
+    SV->>FS: MoveFile (1º el disco)
     FS-->>SV: ruta final (renombra si hay colisión)
     SV->>DB: guardar metadatos (2º la BD)
     DB-->>SV: ok
@@ -611,6 +616,71 @@ sequenceDiagram
 3. **Estado de aplicación vs. de negocio:** `espacios.json` no puede vivir en la BD (es quien la elige). La jerarquía completa quedó: disco = archivos, BD (por espacio) = metadatos, JSON de app = qué espacio está activo.
 
 **Y una consecuencia sana de la arquitectura:** ningún servicio de negocio (clasificar, buscar, descargar…) cambió una sola línea — todos hablan con `IUnitOfWork`/`DbContext` scoped, y la conexión que hay detrás se volvió dinámica sin que se enteren. La inversión de dependencias pagando dividendos otra vez.
+
+---
+
+## 15. Cambios v1.10 — el renombrado que atravesó las cuatro capas
+
+> A diferencia de v1.1–v1.5, esta versión **no agregó ninguna pieza**: cambió el
+> nombre de todas. Lo interesante en términos de arquitectura es *qué reveló*.
+
+### Lo que el renombrado hizo visible
+
+Un cambio transversal es un buen test de acoplamiento: te obliga a recorrer cada
+frontera y ver qué se sincroniza solo y qué no.
+
+```mermaid
+flowchart LR
+    subgraph N["❌ NO se sincronizan solas (hay que migrarlas a mano)"]
+        direction TB
+        DB[("SQLite<br/>nombres de tabla y columna<br/>+ VALORES de enum como texto")]
+        CFG["appsettings.json · espacios.json<br/>claves ↔ propiedades de Options"]
+        TOK["JWT: claim 'workspace'<br/>localStorage: claves"]
+    end
+    subgraph S["✅ El compilador las cuida"]
+        direction TB
+        BE["Backend C#<br/>tipos, miembros, variables"]
+        FE["Frontend TS<br/>tipos e imports"]
+    end
+    subgraph P["⚠️ Nadie las cuida"]
+        direction TB
+        JSON["Contrato JSON<br/>claves y valores"]
+        TXT["Comentarios y textos de UI<br/>(dentro de strings)"]
+    end
+
+    BE -.->|"HasConversion&lt;string&gt;"| DB
+    BE -.->|"Options binding<br/>por NOMBRE"| CFG
+    BE -->|"serialización<br/>por NOMBRE"| JSON
+    JSON --> FE
+    BE -.-> TOK
+
+    style S fill:#1b4332,color:#fff
+    style N fill:#5c1a1a,color:#fff
+    style P fill:#5c4317,color:#fff
+```
+
+**La lección de arquitectura:** las flechas punteadas son **acoplamientos por
+nombre, no por tipo**. El compilador no las ve. Cada una fue un bug potencial:
+
+| Frontera | Qué la une | Qué pasó en v1.10 |
+|---|---|---|
+| Código ↔ **BD** | `HasConversion<string>()` guarda el *nombre del miembro* del enum | 89 filas con `'Archivo'` habrían reventado al leerse |
+| Código ↔ **appsettings** | El Options Pattern liga por *nombre de propiedad* | `Jwt.ExpiracionHoras` llevaba tiempo sin ligar con `ExpirationHours` y caía al default **en silencio** |
+| Código ↔ **espacios.json** | Deserialización por *nombre de propiedad* | Si se arrancaba sin migrar el archivo, el registro caía al *seed* y **perdía el espacio "videos"** |
+| Back ↔ **Front** | Serialización JSON por *nombre* | Contrato mitad español (`tipo`, `fase`, `disponible`) y valores (`"descargando"`, `"obtenida"`) |
+| Código ↔ **token/localStorage** | Claves y claims por *nombre* | Renombrarlos invalida las sesiones abiertas (aceptado: un re-login) |
+
+### Por qué el diseño ayudó
+
+- **La política pura no se tocó.** `UrlNormalizer`, `TextNormalizer`,
+  `HashtagExtractor` y `SupportedFormats` cambiaron de nombre y nada más: al no
+  tener I/O ni estado, un renombrado no puede romperlas de forma sutil.
+- **El puerto/adaptador aisló el daño.** Renombrar `MetadataStatus.Obtenida` →
+  `Fetched` tocó exactamente dos archivos: la interfaz en Application y su
+  implementación en Infrastructure. La regla de dependencias hizo el resto.
+- **Lo que dolió fue lo que cruza una frontera *por nombre*, no por tipo.** Ese es
+  el acoplamiento que ninguna arquitectura elimina: solo se puede documentar (y
+  ahora está, en la tabla de arriba).
 
 ---
 
