@@ -110,7 +110,7 @@ Abre **http://localhost:5173** en el navegador.
    - Organizada: `D:\Medios\Organizado`
    (si las carpetas no existen, la app las crea).
 3. Ve a **Categorías** y crea las tuyas (ej. *Cocina*, *Trabajo*, *Cuidado del Hogar*). Cada una crea su carpeta física en `D:\Medios\Organizado\<Categoría>\`.
-4. Copia videos/imágenes a tu carpeta inbox y entra a **Inbox**: la app los escanea y te los muestra uno por uno. Asigna categoría (+ estrellas opcionales) y pulsa **Clasificar y mover** — el archivo se mueve físicamente a la carpeta de la categoría. También puedes **Saltar** o **Eliminar** (va a la papelera de Windows, nunca borrado permanente).
+4. Copia videos/imágenes a tu carpeta inbox y entra a **Inbox**: la app los escanea (incluidas **todas las subcarpetas**, v1.4) y te los muestra uno por uno. Asigna categoría (+ estrellas opcionales) y pulsa **Clasificar y mover** — el archivo se mueve físicamente a la carpeta de la categoría. También puedes **Saltar** o **Eliminar** (desde v1.4 va a la carpeta **"Para eliminar"**, que tú vacías cuando quieras; nunca hay borrado permanente automático).
 5. En **Links** pega URLs (o importa el export `.txt` de un chat de WhatsApp): los links extraídos entran al inbox. Desde el inbox puedes clasificarlos o dejarlos **Pendientes**; la cola de pendientes vive en la página Links.
 6. En **Biblioteca** filtra por categoría, estrellas mínimas, tipo o texto; y desde ahí puedes ver el contenido, cambiar estrellas, **reclasificar** (mueve el archivo a la nueva carpeta), abrir la ubicación en el Explorador (📂) o eliminar.
 
@@ -138,8 +138,6 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:5058/api/inbox
 
 ### Endpoints principales
 
-| Método y ruta | Qué hace |
-|---|---|
 > 🔤 **Las rutas están en inglés desde v1.10.** Si vienes de una versión anterior,
 > la tabla de equivalencias está en [Novedades v1.10](#novedades-v110--renombrado-es--en).
 
@@ -506,6 +504,7 @@ Las secciones **Novedades v1.1 … v1.9** son el registro histórico y **conserv
 |---|---|
 | El frontend dice "No se pudo conectar con el servidor" | El backend no está corriendo en el puerto 5058. Levántalo primero. |
 | 401 en todo tras un rato | El token JWT expiró (8 h). Vuelve a iniciar sesión. |
+| 401 justo después de actualizar a v1.10 | Esperado: cambió el claim del token. Vuelve a iniciar sesión. |
 | "Aún no configuraste las rutas…" | Entra a **Configuración** y guarda las dos rutas. |
 | No puedo eliminar una categoría | Tiene elementos clasificados; reclasifícalos primero (regla de la v1). |
 | Cambié una entidad y falla el arranque | Genera una migración nueva (sección 3) y reinicia. |
