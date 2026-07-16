@@ -1,4 +1,4 @@
-using MediaOrganizer.Application.DTOs.Descargas;
+using MediaOrganizer.Application.DTOs.Downloads;
 using MediaOrganizer.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -26,11 +26,11 @@ public class DownloadsController : ControllerBase
 
     /// <summary>¿Está disponible el motor (yt-dlp + ffmpeg en tools/)? La UI lo usa para habilitar el botón.</summary>
     [HttpGet("engine")]
-    public ActionResult<DownloadEngineDto> Motor() => Ok(_service.Engine);
+    public ActionResult<DownloadEngineDto> Engine() => Ok(_service.Engine);
 
     /// <summary>Inicia la descarga con la clasificación ya elegida (RF-D01: categoría obligatoria).</summary>
     [HttpPost]
-    public async Task<IActionResult> Iniciar(StartDownloadRequest request)
+    public async Task<IActionResult> Start(StartDownloadRequest request)
     {
         await _service.StartAsync(request);
         return Accepted(); // 202: aceptado, el resultado se consulta por polling
@@ -40,8 +40,8 @@ public class DownloadsController : ControllerBase
     [HttpGet("current")]
     public ActionResult<DownloadStatusDto> Current()
     {
-        var estado = _service.Status;
-        return estado is null ? NoContent() : Ok(estado);
+        var status = _service.Status;
+        return status is null ? NoContent() : Ok(status);
     }
 
     /// <summary>Cancela la descarga en curso (RF-D03/D08: limpia parciales, link intacto).</summary>

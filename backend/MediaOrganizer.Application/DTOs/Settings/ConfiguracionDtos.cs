@@ -8,7 +8,7 @@ namespace MediaOrganizer.Application.DTOs.Settings;
 public record SettingsDto(
     string InboxPath,
     string OrganizedPath,
-    bool Configurado,
+    bool Configured,
     string ToDeletePath);
 
 /// <summary>

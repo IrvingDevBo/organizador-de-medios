@@ -10,5 +10,5 @@ namespace MediaOrganizer.Application.Common.Exceptions;
 /// </summary>
 public class NotFoundException : Exception
 {
-    public NotFoundException(string mensaje) : base(mensaje) { }
+    public NotFoundException(string message) : base(message) { }
 }

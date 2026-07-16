@@ -4,9 +4,9 @@ import {
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { mensajeDeError, tokenStorage } from '../../lib/apiClient';
-import { activarEspacio, crearEspacio, listarEspacios } from '../../lib/espaciosApi';
-import type { EspaciosInfo } from '../../lib/espaciosApi';
+import { errorMessage, tokenStorage } from '../../lib/apiClient';
+import { activateWorkspace, createWorkspace, listWorkspaces } from '../../lib/workspacesApi';
+import type { WorkspacesInfo } from '../../lib/workspacesApi';
 import { useAuth } from './AuthContext';
 
 /**
@@ -23,51 +23,51 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [aviso, setAviso] = useState('');
-  const [cargando, setCargando] = useState(false);
-  const [espacios, setEspacios] = useState<EspaciosInfo | null>(null);
+  const [notice, setNotice] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [workspaces, setWorkspaces] = useState<WorkspacesInfo | null>(null);
 
   useEffect(() => {
-    void listarEspacios().then(setEspacios).catch(() => setEspacios(null));
+    void listWorkspaces().then(setWorkspaces).catch(() => setWorkspaces(null));
   }, []);
 
   /** Cambiar la selección = activar ese espacio en el backend. */
-  async function onElegirEspacio(nombre: string | null) {
-    if (!nombre || !espacios || nombre === espacios.activo) return;
+  async function onSelectWorkspace(name: string | null) {
+    if (!name || !workspaces || name === workspaces.active) return;
     setError('');
-    setAviso('');
+    setNotice('');
     try {
       tokenStorage.clear(); // una sesión no cruza espacios
-      setEspacios(await activarEspacio(nombre));
+      setWorkspaces(await activateWorkspace(name));
     } catch (err) {
-      setError(mensajeDeError(err));
+      setError(errorMessage(err));
     }
   }
 
-  async function onNuevoEspacio() {
-    const nombre = window.prompt('Nombre del nuevo espacio (ej. Trabajo):')?.trim();
-    if (!nombre) return;
+  async function onNewWorkspace() {
+    const name = window.prompt('Nombre del nuevo espacio (ej. Trabajo):')?.trim();
+    if (!name) return;
     setError('');
     try {
       tokenStorage.clear();
-      setEspacios(await crearEspacio(nombre));
-      setAviso(`Espacio "${nombre}" creado. Es una biblioteca nueva: regístrate para empezar.`);
+      setWorkspaces(await createWorkspace(name));
+      setNotice(`Espacio "${name}" creado. Es una biblioteca nueva: regístrate para empezar.`);
     } catch (err) {
-      setError(mensajeDeError(err));
+      setError(errorMessage(err));
     }
   }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
-    setCargando(true);
+    setLoading(true);
     try {
       await login(email, password);
       navigate('/');
     } catch (err) {
-      setError(mensajeDeError(err));
+      setError(errorMessage(err));
     } finally {
-      setCargando(false);
+      setLoading(false);
     }
   }
 
@@ -82,23 +82,23 @@ export function LoginPage() {
             </Stack>
 
             {/* v1.5: elegir el espacio ANTES de las credenciales */}
-            {espacios && (
+            {workspaces && (
               <Group align="flex-end" gap="xs">
                 <Select
                   label="Espacio de trabajo"
-                  data={espacios.espacios.map((e) => e.nombre)}
-                  value={espacios.activo}
-                  onChange={(v) => void onElegirEspacio(v)}
+                  data={workspaces.workspaces.map((w) => w.name)}
+                  value={workspaces.active}
+                  onChange={(v) => void onSelectWorkspace(v)}
                   allowDeselect={false}
                   style={{ flex: 1 }}
                 />
-                <Button variant="default" onClick={() => void onNuevoEspacio()} title="Crear un espacio nuevo">
+                <Button variant="default" onClick={() => void onNewWorkspace()} title="Crear un espacio nuevo">
                   ＋
                 </Button>
               </Group>
             )}
 
-            {aviso && <Alert color="blue" variant="light">{aviso}</Alert>}
+            {notice && <Alert color="blue" variant="light">{notice}</Alert>}
             {error && <Alert color="red" variant="light">{error}</Alert>}
 
             <TextInput
@@ -115,8 +115,8 @@ export function LoginPage() {
               onChange={(e) => setPassword(e.currentTarget.value)}
               required
             />
-            <Button type="submit" loading={cargando} fullWidth>
-              Entrar{espacios ? ` a ${espacios.activo}` : ''}
+            <Button type="submit" loading={loading} fullWidth>
+              Entrar{workspaces ? ` a ${workspaces.active}` : ''}
             </Button>
             <Text ta="center" fz="sm" c="dimmed">
               ¿No tienes cuenta en este espacio? <Anchor component={Link} to="/register">Regístrate</Anchor>

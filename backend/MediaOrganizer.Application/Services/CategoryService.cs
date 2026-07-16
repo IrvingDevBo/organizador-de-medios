@@ -35,107 +35,107 @@ public class CategoryService : ICategoryService
 
     public async Task<List<CategoryDto>> ListAsync()
     {
-        var categorias = await _uow.Categories.GetAllAsync();
-        var resultado = new List<CategoryDto>();
-        foreach (var c in categorias.OrderBy(c => c.Name))
+        var categories = await _uow.Categories.GetAllAsync();
+        var result = new List<CategoryDto>();
+        foreach (var c in categories.OrderBy(c => c.Name))
         {
-            var cantidad = await _uow.Items.CountByCategoryAsync(c.Id);
-            resultado.Add(c.ToDto(cantidad));
+            var count = await _uow.Items.CountByCategoryAsync(c.Id);
+            result.Add(c.ToDto(count));
         }
-        return resultado;
+        return result;
     }
 
     public async Task<CategoryDto> CreateAsync(CreateCategoryRequest request)
     {
-        var nombre = request.Name.Trim();
+        var name = request.Name.Trim();
 
-        var existente = await _uow.Categories.GetByNameAsync(nombre);
-        if (existente is not null)
-            throw new ConflictException($"Ya existe la categoría \"{nombre}\".");
+        var existing = await _uow.Categories.GetByNameAsync(name);
+        if (existing is not null)
+            throw new ConflictException($"Ya existe la categoría \"{name}\".");
 
         var config = await _config.GetRequiredAsync();
-        var carpeta = Path.Combine(config.OrganizedPath, nombre);
-        if (!_fs.DirectoryExists(carpeta)) _fs.CreateDirectory(carpeta);
+        var folder = Path.Combine(config.OrganizedPath, name);
+        if (!_fs.DirectoryExists(folder)) _fs.CreateDirectory(folder);
 
-        var categoria = new Category
+        var category = new Category
         {
-            Name = nombre,
-            Folder = carpeta,
+            Name = name,
+            Folder = folder,
             Icon = string.IsNullOrWhiteSpace(request.Icon) ? null : request.Icon.Trim() // v1.8
         };
-        await _uow.Categories.AddAsync(categoria);
+        await _uow.Categories.AddAsync(category);
         await _uow.SaveChangesAsync();
 
-        return categoria.ToDto(0);
+        return category.ToDto(0);
     }
 
     public async Task<CategoryDto> RenameAsync(int id, UpdateCategoryRequest request)
     {
-        var categoria = await _uow.Categories.GetByIdAsync(id)
+        var category = await _uow.Categories.GetByIdAsync(id)
             ?? throw new NotFoundException("Categoría no encontrada.");
 
-        var nombreNuevo = request.Name.Trim();
-        var duplicada = await _uow.Categories.GetByNameAsync(nombreNuevo);
-        if (duplicada is not null && duplicada.Id != id)
-            throw new ConflictException($"Ya existe la categoría \"{nombreNuevo}\".");
+        var newName = request.Name.Trim();
+        var duplicate = await _uow.Categories.GetByNameAsync(newName);
+        if (duplicate is not null && duplicate.Id != id)
+            throw new ConflictException($"Ya existe la categoría \"{newName}\".");
 
         var config = await _config.GetRequiredAsync();
-        var carpetaNueva = Path.Combine(config.OrganizedPath, nombreNuevo);
+        var newFolder = Path.Combine(config.OrganizedPath, newName);
 
         // PRD 6.1: renombrar la categoría renombra su carpeta física
-        if (!string.Equals(categoria.Folder, carpetaNueva, StringComparison.OrdinalIgnoreCase)
-            && _fs.DirectoryExists(categoria.Folder))
+        if (!string.Equals(category.Folder, newFolder, StringComparison.OrdinalIgnoreCase)
+            && _fs.DirectoryExists(category.Folder))
         {
-            _fs.RenameDirectorio(categoria.Folder, carpetaNueva);
+            _fs.RenameDirectory(category.Folder, newFolder);
         }
 
         // Actualizar las rutas de los items que viven dentro de esa carpeta
         var items = await _uow.Items.GetAllAsync();
         foreach (var item in items.Where(i => i.CategoryId == id && i.CurrentPath is not null))
         {
-            item.CurrentPath = Path.Combine(carpetaNueva, Path.GetFileName(item.CurrentPath!));
+            item.CurrentPath = Path.Combine(newFolder, Path.GetFileName(item.CurrentPath!));
             _uow.Items.Update(item);
         }
 
-        categoria.Name = nombreNuevo;
-        categoria.Folder = carpetaNueva;
-        categoria.Icon = string.IsNullOrWhiteSpace(request.Icon) ? null : request.Icon.Trim(); // v1.8
-        _uow.Categories.Update(categoria);
+        category.Name = newName;
+        category.Folder = newFolder;
+        category.Icon = string.IsNullOrWhiteSpace(request.Icon) ? null : request.Icon.Trim(); // v1.8
+        _uow.Categories.Update(category);
         await _uow.SaveChangesAsync();
 
-        var cantidad = await _uow.Items.CountByCategoryAsync(id);
-        return categoria.ToDto(cantidad);
+        var count = await _uow.Items.CountByCategoryAsync(id);
+        return category.ToDto(count);
     }
 
     public async Task DeleteAsync(int id)
     {
-        var categoria = await _uow.Categories.GetByIdAsync(id)
+        var category = await _uow.Categories.GetByIdAsync(id)
             ?? throw new NotFoundException("Categoría no encontrada.");
 
         // Regla v1 (PRD 6.1): no eliminar categorías con contenido
-        var cantidad = await _uow.Items.CountByCategoryAsync(id);
-        if (cantidad > 0)
+        var count = await _uow.Items.CountByCategoryAsync(id);
+        if (count > 0)
             throw new ConflictException(
-                $"La categoría \"{categoria.Name}\" tiene {cantidad} elemento(s). Reclasifícalos antes de eliminarla.");
+                $"La categoría \"{category.Name}\" tiene {count} elemento(s). Reclasifícalos antes de eliminarla.");
 
         // La BD dice 0 items, pero la carpeta física podría tener archivos
         // agregados por fuera de la app (PRD 8.4): en ese caso Directory.Delete
         // lanza IOException. La traducimos a un mensaje claro en vez de un 500.
-        if (_fs.DirectoryExists(categoria.Folder))
+        if (_fs.DirectoryExists(category.Folder))
         {
             try
             {
-                _fs.DeleteEmptyDirectory(categoria.Folder);
+                _fs.DeleteEmptyDirectory(category.Folder);
             }
             catch (IOException)
             {
                 throw new ConflictException(
-                    $"La carpeta de \"{categoria.Name}\" contiene archivos que la app no reconoce " +
-                    $"(agregados por fuera). Vacíala manualmente antes de eliminar la categoría: {categoria.Folder}");
+                    $"La carpeta de \"{category.Name}\" contiene archivos que la app no reconoce " +
+                    $"(agregados por fuera). Vacíala manualmente antes de eliminar la categoría: {category.Folder}");
             }
         }
 
-        _uow.Categories.Remove(categoria);
+        _uow.Categories.Remove(category);
         await _uow.SaveChangesAsync();
     }
 }

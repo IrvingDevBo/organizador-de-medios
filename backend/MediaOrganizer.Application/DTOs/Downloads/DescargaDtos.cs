@@ -1,6 +1,6 @@
 using MediaOrganizer.Application.DTOs.Items;
 
-namespace MediaOrganizer.Application.DTOs.Descargas;
+namespace MediaOrganizer.Application.DTOs.Downloads;
 
 /// <summary>
 /// v1.2 — PRD "Descarga directa". La clasificación viaja COMPLETA al
@@ -10,10 +10,10 @@ namespace MediaOrganizer.Application.DTOs.Descargas;
 public record StartDownloadRequest(int ItemId, int CategoryId, int? Stars, string? Description);
 
 /// <summary>Estado observable de la descarga en curso (el frontend lo consulta por polling).</summary>
-/// <param name="Fase">"descargando" | "guardando" | "exito" | "error"</param>
+/// <param name="Phase">"downloading" | "saving" | "success" | "error"</param>
 public record DownloadStatusDto(
     int ItemId,
-    string Fase,
+    string Phase,
     double Percent,
     string? Message,
     string? Reason,
@@ -21,4 +21,4 @@ public record DownloadStatusDto(
     MediaItemDto? Result);
 
 /// <summary>Disponibilidad del motor (yt-dlp + ffmpeg) para habilitar/deshabilitar la UI.</summary>
-public record DownloadEngineDto(bool Disponible, string? Message);
+public record DownloadEngineDto(bool Available, string? Message);

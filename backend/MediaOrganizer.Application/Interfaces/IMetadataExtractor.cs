@@ -19,16 +19,16 @@ public interface IMetadataExtractor
 
 public enum MetadataStatus
 {
-    Obtenida,  // se encontró la fecha
+    Fetched,      // se encontró la fecha
     WithoutDate,  // la consulta funcionó pero no hay fecha → marcar consultado
-    Fallo      // error transitorio (red/timeout) → reintentable, no marcar
+    Failed        // error transitorio (red/timeout) → reintentable, no marcar
 }
 
 /// <param name="Source">"yt-dlp" | "opengraph" — de dónde salió (traza/depuración).</param>
-public record MetadataResult(MetadataStatus Status, DateTime? Fecha, string? Source)
+public record MetadataResult(MetadataStatus Status, DateTime? Date, string? Source)
 {
-    public static MetadataResult Ok(DateTime fecha, string fuente) =>
-        new(MetadataStatus.Obtenida, fecha, fuente);
+    public static MetadataResult Ok(DateTime date, string source) =>
+        new(MetadataStatus.Fetched, date, source);
     public static readonly MetadataResult WithoutDate = new(MetadataStatus.WithoutDate, null, null);
-    public static readonly MetadataResult Fallo = new(MetadataStatus.Fallo, null, null);
+    public static readonly MetadataResult Failed = new(MetadataStatus.Failed, null, null);
 }

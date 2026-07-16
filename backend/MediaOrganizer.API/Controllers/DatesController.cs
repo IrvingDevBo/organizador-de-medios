@@ -1,4 +1,4 @@
-using MediaOrganizer.Application.DTOs.Fechas;
+using MediaOrganizer.Application.DTOs.Dates;
 using MediaOrganizer.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -34,8 +34,8 @@ public class DatesController : ControllerBase
     [HttpGet("current")]
     public ActionResult<DatesUpdateStatusDto> Current()
     {
-        var estado = _service.Status;
-        return estado is null ? NoContent() : Ok(estado);
+        var status = _service.Status;
+        return status is null ? NoContent() : Ok(status);
     }
 
     /// <summary>Cancela el lote en curso.</summary>

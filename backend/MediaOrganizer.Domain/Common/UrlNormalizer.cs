@@ -15,7 +15,7 @@ public static class UrlNormalizer
 {
     // Parámetros de tracking conocidos (RF-DUP09: lista mantenible).
     // Comparación exacta salvo "utm_" que es por prefijo.
-    private static readonly HashSet<string> ParametrosTracking = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> TrackingParameters = new(StringComparer.OrdinalIgnoreCase)
     {
         "fbclid", "gclid", "igsh", "igshid", "si", "feature", "ref", "ref_src",
         "mibextid", "rdid", "share_id", "s", "t", "mc_cid", "mc_eid"
@@ -38,44 +38,44 @@ public static class UrlNormalizer
         if (host.StartsWith("www.")) host = host[4..];
         else if (host.StartsWith("m.")) host = host[2..];
 
-        var ruta = uri.AbsolutePath;
+        var path = uri.AbsolutePath;
         var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
 
         // Regla 4a: youtu.be/XYZ → youtube.com/watch?v=XYZ
-        if (host == "youtu.be" && ruta.Length > 1)
+        if (host == "youtu.be" && path.Length > 1)
         {
-            var id = ruta.Trim('/');
+            var id = path.Trim('/');
             host = "youtube.com";
-            ruta = "/watch";
-            var soloV = System.Web.HttpUtility.ParseQueryString(string.Empty);
-            soloV["v"] = id;
-            query = soloV;
+            path = "/watch";
+            var onlyV = System.Web.HttpUtility.ParseQueryString(string.Empty);
+            onlyV["v"] = id;
+            query = onlyV;
         }
 
         // Regla 3: quitar tracking (utm_* por prefijo + lista exacta)
-        var claves = query.AllKeys.Where(k => k is not null).ToList();
-        foreach (var clave in claves)
+        var keys = query.AllKeys.Where(k => k is not null).ToList();
+        foreach (var key in keys)
         {
-            if (clave!.StartsWith("utm_", StringComparison.OrdinalIgnoreCase) ||
-                ParametrosTracking.Contains(clave))
+            if (key!.StartsWith("utm_", StringComparison.OrdinalIgnoreCase) ||
+                TrackingParameters.Contains(key))
             {
-                query.Remove(clave);
+                query.Remove(key);
             }
         }
 
         // Regla 2: sin barra final (excepto la raíz "/")
-        if (ruta.Length > 1 && ruta.EndsWith('/')) ruta = ruta.TrimEnd('/');
+        if (path.Length > 1 && path.EndsWith('/')) path = path.TrimEnd('/');
 
         // Reconstruir: parámetros restantes ordenados alfabéticamente para
         // que "?a=1&b=2" y "?b=2&a=1" den el mismo resultado
-        var pares = query.AllKeys
+        var pairs = query.AllKeys
             .Where(k => k is not null)
             .OrderBy(k => k, StringComparer.Ordinal)
             .Select(k => $"{k}={query[k]}")
             .ToList();
 
-        var resultado = $"https://{host}{ruta}";
-        if (pares.Count > 0) resultado += "?" + string.Join("&", pares);
-        return resultado.ToLowerInvariant();
+        var result = $"https://{host}{path}";
+        if (pairs.Count > 0) result += "?" + string.Join("&", pairs);
+        return result.ToLowerInvariant();
     }
 }

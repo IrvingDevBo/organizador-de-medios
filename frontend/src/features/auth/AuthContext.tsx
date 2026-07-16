@@ -23,7 +23,7 @@ import * as authService from './authService';
 
 interface AuthState {
   email: string | null;
-  estaAutenticado: boolean;
+  isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string) => Promise<void>;
   logout: () => void;
@@ -57,7 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // useMemo: el objeto de contexto solo se recrea si cambia la sesión
   const value = useMemo<AuthState>(
-    () => ({ email, estaAutenticado: email !== null, login, register, logout }),
+    () => ({ email, isAuthenticated: email !== null, login, register, logout }),
     [email, login, register, logout]
   );
 

@@ -5,17 +5,17 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { DescripcionInput } from '../../components/DescripcionInput';
+import { DescriptionInput } from '../../components/DescriptionInput';
 import { StarRating } from '../../components/StarRating';
-import { mensajeDeError } from '../../lib/apiClient';
-import { formatFechaCorta } from '../../lib/formatFecha';
-import { convertirAVideo, obtenerFechaPublicacion } from '../../lib/itemsApi';
-import { useActualizacionFechas } from '../../lib/useActualizacionFechas';
-import { useDescargaVideo } from '../../lib/useDescargaVideo';
+import { errorMessage } from '../../lib/apiClient';
+import { formatShortDate } from '../../lib/formatDate';
+import { convertToVideo, getPublishedDate } from '../../lib/itemsApi';
+import { useDatesUpdate } from '../../lib/useDatesUpdate';
+import { useVideoDownload } from '../../lib/useVideoDownload';
 import type { MediaItem } from '../../types';
-import { useCategorias } from '../categorias/useCategorias';
+import { useCategories } from '../categories/useCategories';
 import * as service from './linksService';
-import type { ResultadoIngreso } from './linksService';
+import type { AddLinksResult } from './linksService';
 
 /**
  * RF-09/RF-10: ingreso de links y cola de pendientes.
@@ -29,161 +29,161 @@ import type { ResultadoIngreso } from './linksService';
  *    y las tres salidas en caso de fallo (RF-D07).
  */
 
-interface FormLink {
-  categoriaId: string | null;
-  estrellas: number | null;
-  descripcion: string;
+interface LinkForm {
+  categoryId: string | null;
+  stars: number | null;
+  description: string;
 }
 
-const FORM_VACIO: FormLink = { categoriaId: null, estrellas: null, descripcion: '' };
+const EMPTY_FORM: LinkForm = { categoryId: null, stars: null, description: '' };
 
-const MOTIVO_TEXTO: Record<string, string> = {
+const REASON_TEXT: Record<string, string> = {
   inbox: 'ya está en tu inbox',
-  pendiente: 'ya está en pendientes',
-  clasificado: 'ya fue clasificado',
-  lote: 'repetido en el texto pegado',
+  pending: 'ya está en pendientes',
+  classified: 'ya fue clasificado',
+  batch: 'repetido en el texto pegado',
 };
 
 export function LinksPage() {
-  const { categorias } = useCategorias();
-  const [texto, setTexto] = useState('');
-  const [resultado, setResultado] = useState<ResultadoIngreso | null>(null);
-  const [origenResultado, setOrigenResultado] = useState('');
-  const [verOmitidos, setVerOmitidos] = useState(false);
+  const { categories } = useCategories();
+  const [text, setText] = useState('');
+  const [result, setResult] = useState<AddLinksResult | null>(null);
+  const [resultSource, setResultSource] = useState('');
+  const [showSkipped, setShowSkipped] = useState(false);
   const [error, setError] = useState('');
-  const [pendientes, setPendientes] = useState<MediaItem[]>([]);
-  const [clasificando, setClasificando] = useState<Record<number, FormLink>>({});
+  const [pending, setPending] = useState<MediaItem[]>([]);
+  const [forms, setForms] = useState<Record<number, LinkForm>>({});
 
   // v1.1: video adjunto manual — uno a la vez
-  const [adjunto, setAdjunto] = useState<{ linkId: number; archivo: File } | null>(null);
-  const adjuntoUrl = useMemo(
-    () => (adjunto ? URL.createObjectURL(adjunto.archivo) : null),
-    [adjunto]
+  const [attachment, setAttachment] = useState<{ linkId: number; file: File } | null>(null);
+  const attachmentUrl = useMemo(
+    () => (attachment ? URL.createObjectURL(attachment.file) : null),
+    [attachment]
   );
-  useEffect(() => () => { if (adjuntoUrl) URL.revokeObjectURL(adjuntoUrl); }, [adjuntoUrl]);
+  useEffect(() => () => { if (attachmentUrl) URL.revokeObjectURL(attachmentUrl); }, [attachmentUrl]);
 
   // v1.2: descarga directa (hook compartido con el inbox)
-  const descarga = useDescargaVideo(() => void cargarPendientes());
+  const download = useVideoDownload(() => void loadPending());
 
   // v1.3: lote de fechas de publicación
-  const fechas = useActualizacionFechas(() => void cargarPendientes());
-  const [fechaCargandoId, setFechaCargandoId] = useState<number | null>(null);
+  const dates = useDatesUpdate(() => void loadPending());
+  const [dateLoadingId, setDateLoadingId] = useState<number | null>(null);
 
-  async function obtenerFecha(link: MediaItem) {
+  async function fetchDate(link: MediaItem) {
     setError('');
-    setFechaCargandoId(link.id);
+    setDateLoadingId(link.id);
     try {
-      const r = await obtenerFechaPublicacion(link.id);
-      if (r.estado === 'sin_fecha') setError(`No hay fecha de publicación disponible para ese link.`);
-      else if (r.estado === 'fallo') setError('No se pudo consultar la fecha — reintenta.');
-      await cargarPendientes();
+      const r = await getPublishedDate(link.id);
+      if (r.status === 'no_date') setError(`No hay fecha de publicación disponible para ese link.`);
+      else if (r.status === 'failed') setError('No se pudo consultar la fecha — reintenta.');
+      await loadPending();
     } catch (err) {
-      setError(mensajeDeError(err));
+      setError(errorMessage(err));
     } finally {
-      setFechaCargandoId(null);
+      setDateLoadingId(null);
     }
   }
 
-  async function cargarPendientes() {
-    setPendientes(await service.listarPendientes());
+  async function loadPending() {
+    setPending(await service.listPending());
   }
 
   useEffect(() => {
-    void cargarPendientes();
+    void loadPending();
   }, []);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
-    setResultado(null);
+    setResult(null);
     try {
-      const r = await service.ingresar(texto);
-      setResultado(r);
-      setOrigenResultado('');
-      setVerOmitidos(false);
-      setTexto('');
+      const r = await service.addLinks(text);
+      setResult(r);
+      setResultSource('');
+      setShowSkipped(false);
+      setText('');
     } catch (err) {
-      setError(mensajeDeError(err));
+      setError(errorMessage(err));
     }
   }
 
-  async function onArchivo(archivo: File | null) {
-    if (!archivo) return;
+  async function onFile(file: File | null) {
+    if (!file) return;
     setError('');
-    setResultado(null);
+    setResult(null);
     try {
-      const contenido = await archivo.text();
-      const r = await service.ingresar(contenido);
-      setResultado(r);
-      setOrigenResultado(` del archivo "${archivo.name}"`);
-      setVerOmitidos(false);
+      const content = await file.text();
+      const r = await service.addLinks(content);
+      setResult(r);
+      setResultSource(` del archivo "${file.name}"`);
+      setShowSkipped(false);
     } catch (err) {
-      setError(mensajeDeError(err));
+      setError(errorMessage(err));
     }
   }
 
   /** v1.2 — RF-DUP05/06: confirmación con conteo previo y resumen posterior. */
-  async function limpiarDuplicados() {
+  async function cleanDuplicates() {
     setError('');
     try {
-      const preview = await service.contarDuplicados();
-      if (preview.aEliminar === 0) {
+      const preview = await service.countDuplicates();
+      if (preview.toRemove === 0) {
         window.alert('No se encontraron links duplicados. 👍');
         return;
       }
       if (!window.confirm(
-        `Se encontraron ${preview.aEliminar} link(s) duplicado(s) en ${preview.grupos} grupo(s).\n` +
+        `Se encontraron ${preview.toRemove} link(s) duplicado(s) en ${preview.groups} grupo(s).\n` +
         'Se conservará el más antiguo de cada grupo (trasladando descripción/estrellas si hiciera falta). ¿Eliminarlos?'
       )) return;
 
-      const r = await service.eliminarDuplicados();
+      const r = await service.removeDuplicates();
       window.alert(
-        `Limpieza completada: ${r.eliminados} duplicado(s) eliminado(s)` +
-        (r.datosTrasladados > 0 ? `, datos trasladados en ${r.datosTrasladados} caso(s).` : '.')
+        `Limpieza completada: ${r.removed} duplicado(s) eliminado(s)` +
+        (r.dataMoved > 0 ? `, datos trasladados en ${r.dataMoved} caso(s).` : '.')
       );
-      await cargarPendientes();
+      await loadPending();
     } catch (err) {
-      setError(mensajeDeError(err));
+      setError(errorMessage(err));
     }
   }
 
-  function setForm(id: number, cambios: Partial<FormLink>) {
-    setClasificando((prev) => ({ ...prev, [id]: { ...(prev[id] ?? FORM_VACIO), ...cambios } }));
+  function setForm(id: number, changes: Partial<LinkForm>) {
+    setForms((prev) => ({ ...prev, [id]: { ...(prev[id] ?? EMPTY_FORM), ...changes } }));
   }
 
-  async function clasificar(link: MediaItem) {
-    const form = clasificando[link.id] ?? FORM_VACIO;
-    if (!form.categoriaId) {
-      setError(`Elige una categoría para "${link.nombre}".`);
+  async function classify(link: MediaItem) {
+    const form = forms[link.id] ?? EMPTY_FORM;
+    if (!form.categoryId) {
+      setError(`Elige una categoría para "${link.name}".`);
       return;
     }
     setError('');
     try {
-      const desc = form.descripcion.trim() || null;
-      if (adjunto?.linkId === link.id) {
-        await convertirAVideo(link.id, adjunto.archivo, Number(form.categoriaId), form.estrellas, desc);
-        setAdjunto(null);
+      const desc = form.description.trim() || null;
+      if (attachment?.linkId === link.id) {
+        await convertToVideo(link.id, attachment.file, Number(form.categoryId), form.stars, desc);
+        setAttachment(null);
       } else {
-        await service.clasificar(link.id, Number(form.categoriaId), form.estrellas, desc);
+        await service.classify(link.id, Number(form.categoryId), form.stars, desc);
       }
-      await cargarPendientes();
+      await loadPending();
     } catch (err) {
-      setError(mensajeDeError(err));
+      setError(errorMessage(err));
     }
   }
 
-  async function eliminar(link: MediaItem) {
-    if (!window.confirm(`¿Eliminar el link "${link.nombre}"?`)) return;
+  async function remove(link: MediaItem) {
+    if (!window.confirm(`¿Eliminar el link "${link.name}"?`)) return;
     try {
-      await service.eliminar(link.id);
-      if (adjunto?.linkId === link.id) setAdjunto(null);
-      await cargarPendientes();
+      await service.remove(link.id);
+      if (attachment?.linkId === link.id) setAttachment(null);
+      await loadPending();
     } catch (err) {
-      setError(mensajeDeError(err));
+      setError(errorMessage(err));
     }
   }
 
-  const opcionesCategoria = categorias.map((c) => ({ value: String(c.id), label: c.nombre }));
+  const categoryOptions = categories.map((c) => ({ value: String(c.id), label: c.name }));
 
   return (
     <Stack>
@@ -200,32 +200,32 @@ export function LinksPage() {
           </div>
 
           {/* v1.2 — RF-DUP03: resumen con desglose + lista expandible */}
-          {resultado && (
-            <Alert color={resultado.agregados > 0 ? 'green' : 'yellow'} variant="light">
+          {result && (
+            <Alert color={result.added > 0 ? 'green' : 'yellow'} variant="light">
               <Text fz="sm">
-                Se agregaron <b>{resultado.agregados}</b> link(s){origenResultado}.
-                {resultado.duplicados > 0 && (
+                Se agregaron <b>{result.added}</b> link(s){resultSource}.
+                {result.duplicates > 0 && (
                   <>
-                    {' '}Se omitieron <b>{resultado.duplicados}</b> duplicado(s)
-                    {' '}({resultado.omitidosSinClasificar} sin clasificar, {resultado.omitidosClasificados} ya clasificados).
+                    {' '}Se omitieron <b>{result.duplicates}</b> duplicado(s)
+                    {' '}({result.skippedUnclassified} sin clasificar, {result.skippedClassified} ya clasificados).
                   </>
                 )}
               </Text>
-              {resultado.omitidos.length > 0 && (
+              {result.skipped.length > 0 && (
                 <>
-                  <Button size="compact-xs" variant="subtle" mt={4} onClick={() => setVerOmitidos(!verOmitidos)}>
-                    {verOmitidos ? 'Ocultar omitidos ▴' : 'Ver omitidos ▾'}
+                  <Button size="compact-xs" variant="subtle" mt={4} onClick={() => setShowSkipped(!showSkipped)}>
+                    {showSkipped ? 'Ocultar omitidos ▴' : 'Ver omitidos ▾'}
                   </Button>
-                  <Collapse in={verOmitidos}>
+                  <Collapse in={showSkipped}>
                     <Stack gap={4} mt="xs">
-                      {resultado.omitidos.map((o, i) => (
+                      {result.skipped.map((o, i) => (
                         <Group key={i} gap="xs" wrap="nowrap">
-                          <Badge size="xs" variant="light" color={o.motivo === 'clasificado' ? 'grape' : 'gray'}>
-                            {MOTIVO_TEXTO[o.motivo]}
+                          <Badge size="xs" variant="light" color={o.reason === 'classified' ? 'grape' : 'gray'}>
+                            {REASON_TEXT[o.reason]}
                           </Badge>
                           <Text fz="xs" style={{ wordBreak: 'break-all', flex: 1 }}>{o.url}</Text>
-                          {o.motivo === 'clasificado' && (
-                            <Anchor component={Link} to={`/biblioteca?q=${encodeURIComponent(o.url)}`} fz="xs">
+                          {o.reason === 'classified' && (
+                            <Anchor component={Link} to={`/library?q=${encodeURIComponent(o.url)}`} fz="xs">
                               ver en biblioteca →
                             </Anchor>
                           )}
@@ -246,54 +246,54 @@ export function LinksPage() {
                 autosize
                 minRows={4}
                 placeholder={'https://youtube.com/watch?v=...\nhttps://instagram.com/p/...'}
-                value={texto}
-                onChange={(e) => setTexto(e.currentTarget.value)}
+                value={text}
+                onChange={(e) => setText(e.currentTarget.value)}
               />
               <Group>
-                <Button type="submit" disabled={!texto.trim()}>Extraer y agregar</Button>
-                <FileButton onChange={onArchivo} accept="text/plain">
+                <Button type="submit" disabled={!text.trim()}>Extraer y agregar</Button>
+                <FileButton onChange={onFile} accept="text/plain">
                   {(props) => <Button variant="default" {...props}>📄 Importar export .txt de WhatsApp</Button>}
                 </FileButton>
                 {/* v1.2 — RF-DUP05: limpieza bajo demanda (decisión: nunca automática) */}
-                <Button variant="default" ml="auto" onClick={() => void limpiarDuplicados()}>
+                <Button variant="default" ml="auto" onClick={() => void cleanDuplicates()}>
                   🧹 Eliminar duplicados
                 </Button>
                 {/* v1.3 — RF-FP05: lote de fechas de publicación */}
-                {fechas.activo ? (
-                  <Button variant="default" color="orange" onClick={() => void fechas.cancelar()}>
-                    Cancelar fechas
+                {dates.active ? (
+                  <Button variant="default" color="orange" onClick={() => void dates.cancel()}>
+                    Cancelar dates
                   </Button>
                 ) : (
-                  <Button variant="default" onClick={() => void fechas.iniciar()}>
+                  <Button variant="default" onClick={() => void dates.start()}>
                     📅 Actualizar fechas
                   </Button>
                 )}
               </Group>
 
               {/* v1.3 — progreso / resumen del lote de fechas */}
-              {fechas.error && <Alert color="red" variant="light">{fechas.error}</Alert>}
-              {fechas.estado && (
+              {dates.error && <Alert color="red" variant="light">{dates.error}</Alert>}
+              {dates.status && (
                 <Alert
-                  color={fechas.estado.fase === 'completado' ? 'green' : fechas.estado.fase === 'cancelado' ? 'yellow' : 'blue'}
+                  color={dates.status.phase === 'completed' ? 'green' : dates.status.phase === 'cancelled' ? 'yellow' : 'blue'}
                   variant="light"
-                  withCloseButton={fechas.estado.fase !== 'procesando'}
-                  onClose={fechas.descartar}
+                  withCloseButton={dates.status.phase !== 'processing'}
+                  onClose={dates.dismiss}
                 >
-                  {fechas.estado.fase === 'procesando' ? (
+                  {dates.status.phase === 'processing' ? (
                     <>
                       <Group justify="space-between" mb={4}>
-                        <Text fz="sm">{fechas.estado.mensaje}</Text>
+                        <Text fz="sm">{dates.status.message}</Text>
                         <Text fz="sm" c="dimmed">
-                          ✓{fechas.estado.conFecha} · sin fecha {fechas.estado.sinFecha} · fallidos {fechas.estado.fallidos}
+                          ✓{dates.status.withDate} · sin fecha {dates.status.withoutDate} · fallidos {dates.status.failed}
                         </Text>
                       </Group>
                       <Progress
-                        value={fechas.estado.total > 0 ? (fechas.estado.procesados / fechas.estado.total) * 100 : 0}
+                        value={dates.status.total > 0 ? (dates.status.processed / dates.status.total) * 100 : 0}
                         animated
                       />
                     </>
                   ) : (
-                    <Text fz="sm">{fechas.estado.mensaje}</Text>
+                    <Text fz="sm">{dates.status.message}</Text>
                   )}
                 </Alert>
               )}
@@ -304,21 +304,21 @@ export function LinksPage() {
 
       <Card withBorder padding="lg">
         <Stack>
-          <Title order={4}>Cola de pendientes ({pendientes.length})</Title>
-          {descarga.errorInicio && <Alert color="red" variant="light">{descarga.errorInicio}</Alert>}
-          {pendientes.length === 0 ? (
+          <Title order={4}>Cola de pendientes ({pending.length})</Title>
+          {download.startError && <Alert color="red" variant="light">{download.startError}</Alert>}
+          {pending.length === 0 ? (
             <Text c="dimmed">
               No hay links pendientes. Los links del inbox que marques como "Pendiente" aparecerán aquí.
             </Text>
           ) : (
             <Stack gap="lg">
-              {pendientes.map((link) => {
-                const form = clasificando[link.id] ?? FORM_VACIO;
-                const esteAdjunto = adjunto?.linkId === link.id ? adjunto : null;
-                const estaDescargando = descarga.activa && descarga.estado?.itemId === link.id;
-                const errorDescarga =
-                  descarga.estado?.fase === 'error' && descarga.estado.itemId === link.id
-                    ? descarga.estado
+              {pending.map((link) => {
+                const form = forms[link.id] ?? EMPTY_FORM;
+                const thisAttachment = attachment?.linkId === link.id ? attachment : null;
+                const isDownloading = download.active && download.status?.itemId === link.id;
+                const downloadError =
+                  download.status?.phase === 'error' && download.status.itemId === link.id
+                    ? download.status
                     : null;
                 return (
                   <Stack
@@ -332,50 +332,50 @@ export function LinksPage() {
 
                     {/* v1.3 — RF-FP04/FP08: fecha de publicación por link */}
                     <Group gap="xs">
-                      {link.fechaPublicacion ? (
-                        <Text fz="xs" c="dimmed">📅 publicado {formatFechaCorta(link.fechaPublicacion)}</Text>
+                      {link.publishedAt ? (
+                        <Text fz="xs" c="dimmed">📅 publicado {formatShortDate(link.publishedAt)}</Text>
                       ) : (
                         <Button
                           size="compact-xs"
                           variant="subtle"
-                          loading={fechaCargandoId === link.id}
-                          onClick={() => void obtenerFecha(link)}
+                          loading={dateLoadingId === link.id}
+                          onClick={() => void fetchDate(link)}
                         >
                           📅 Obtener fecha
                         </Button>
                       )}
                     </Group>
 
-                    {esteAdjunto && (
+                    {thisAttachment && (
                       <>
                         <video
-                          src={adjuntoUrl!}
+                          src={attachmentUrl!}
                           controls
                           style={{ width: '100%', maxHeight: 320, borderRadius: 8, background: '#000' }}
                         />
                         <Text fz="xs" c="dimmed">
-                          🎬 {esteAdjunto.archivo.name} — al clasificar, este link se convertirá en
+                          🎬 {thisAttachment.file.name} — al classify, este link se convertirá en
                           video y el archivo se guardará en la carpeta de la categoría.
                         </Text>
                       </>
                     )}
 
                     {/* v1.2 — RF-D03: progreso y cancelación */}
-                    {estaDescargando && (
+                    {isDownloading && (
                       <Group gap="sm">
-                        <Progress value={descarga.estado!.porcentaje} style={{ flex: 1 }} animated />
-                        <Text fz="sm" c="dimmed">{descarga.estado!.mensaje}</Text>
-                        <Button size="xs" variant="default" onClick={() => void descarga.cancelar()}>
+                        <Progress value={download.status!.percent} style={{ flex: 1 }} animated />
+                        <Text fz="sm" c="dimmed">{download.status!.message}</Text>
+                        <Button size="xs" variant="default" onClick={() => void download.cancel()}>
                           Cancelar
                         </Button>
                       </Group>
                     )}
 
                     {/* v1.2 — RF-D07: fallo con salidas claras (la clasificación sigue en pantalla) */}
-                    {errorDescarga && (
-                      <Alert color="orange" variant="light" withCloseButton onClose={descarga.limpiarError}>
-                        <Text fz="sm" fw={600}>{errorDescarga.mensaje}</Text>
-                        {errorDescarga.motivo && <Text fz="sm">{errorDescarga.motivo}</Text>}
+                    {downloadError && (
+                      <Alert color="orange" variant="light" withCloseButton onClose={download.clearError}>
+                        <Text fz="sm" fw={600}>{downloadError.message}</Text>
+                        {downloadError.reason && <Text fz="sm">{downloadError.reason}</Text>}
                         <Text fz="xs" c="dimmed" mt={4}>
                           Puedes reintentar, agregar el video manualmente, o clasificarlo como link con
                           los datos ya ingresados.
@@ -385,9 +385,9 @@ export function LinksPage() {
                           variant="light"
                           mt={6}
                           onClick={() => {
-                            descarga.limpiarError();
-                            void descarga.iniciar(
-                              link.id, Number(form.categoriaId), form.estrellas, form.descripcion.trim() || null);
+                            download.clearError();
+                            void download.start(
+                              link.id, Number(form.categoryId), form.stars, form.description.trim() || null);
                           }}
                         >
                           🔄 Reintentar
@@ -395,28 +395,28 @@ export function LinksPage() {
                       </Alert>
                     )}
 
-                    <DescripcionInput
-                      value={form.descripcion}
-                      onChange={(v) => setForm(link.id, { descripcion: v })}
+                    <DescriptionInput
+                      value={form.description}
+                      onChange={(v) => setForm(link.id, { description: v })}
                       minRows={2}
                     />
 
                     <Group>
                       <Select
                         placeholder="— Categoría —"
-                        data={opcionesCategoria}
-                        value={form.categoriaId}
-                        onChange={(v) => setForm(link.id, { categoriaId: v })}
+                        data={categoryOptions}
+                        value={form.categoryId}
+                        onChange={(v) => setForm(link.id, { categoryId: v })}
                         w={180}
                       />
-                      <StarRating valor={form.estrellas} onChange={(v) => setForm(link.id, { estrellas: v })} />
+                      <StarRating value={form.stars} onChange={(v) => setForm(link.id, { stars: v })} />
 
                       {/* v1.2 — RF-D01: deshabilitado sin categoría / sin motor */}
                       <Tooltip
                         label={
-                          !descarga.motor?.disponible
-                            ? descarga.motor?.mensaje ?? 'Motor de descarga no disponible.'
-                            : !form.categoriaId
+                          !download.engine?.available
+                            ? download.engine?.message ?? 'Motor de descarga no disponible.'
+                            : !form.categoryId
                               ? 'Elige una categoría primero'
                               : 'Descargar el video de la URL y guardarlo clasificado'
                         }
@@ -424,22 +424,22 @@ export function LinksPage() {
                         <Button
                           variant="light"
                           color="teal"
-                          disabled={!form.categoriaId || !descarga.motor?.disponible || descarga.activa || !!esteAdjunto}
+                          disabled={!form.categoryId || !download.engine?.available || download.active || !!thisAttachment}
                           onClick={() =>
-                            void descarga.iniciar(
-                              link.id, Number(form.categoriaId), form.estrellas, form.descripcion.trim() || null)
+                            void download.start(
+                              link.id, Number(form.categoryId), form.stars, form.description.trim() || null)
                           }
                         >
                           ⬇ Descargar y guardar
                         </Button>
                       </Tooltip>
 
-                      {esteAdjunto ? (
-                        <Button variant="default" onClick={() => setAdjunto(null)}>
+                      {thisAttachment ? (
+                        <Button variant="default" onClick={() => setAttachment(null)}>
                           ✖ Quitar video
                         </Button>
                       ) : (
-                        <Button variant="light" component="label" disabled={descarga.activa}>
+                        <Button variant="light" component="label" disabled={download.active}>
                           🎬 Agregar video
                           <input
                             type="file"
@@ -447,16 +447,16 @@ export function LinksPage() {
                             accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
                             onChange={(e) => {
                               const f = e.currentTarget.files?.[0];
-                              if (f) setAdjunto({ linkId: link.id, archivo: f });
+                              if (f) setAttachment({ linkId: link.id, file: f });
                             }}
                           />
                         </Button>
                       )}
 
-                      <Button onClick={() => void clasificar(link)} disabled={descarga.activa}>
-                        {esteAdjunto ? 'Convertir y clasificar' : 'Clasificar'}
+                      <Button onClick={() => void classify(link)} disabled={download.active}>
+                        {thisAttachment ? 'Convertir y clasificar' : 'Clasificar'}
                       </Button>
-                      <Button color="red" variant="light" onClick={() => void eliminar(link)} disabled={descarga.activa}>
+                      <Button color="red" variant="light" onClick={() => void remove(link)} disabled={download.active}>
                         Eliminar
                       </Button>
                     </Group>

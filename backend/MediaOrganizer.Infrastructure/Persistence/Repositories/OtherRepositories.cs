@@ -8,8 +8,8 @@ public class CategoryRepository : Repository<Category>, ICategoryRepository
 {
     public CategoryRepository(AppDbContext context) : base(context) { }
 
-    public async Task<Category?> GetByNameAsync(string nombre) =>
-        await Context.Categories.FirstOrDefaultAsync(c => c.Name.ToLower() == nombre.ToLower());
+    public async Task<Category?> GetByNameAsync(string name) =>
+        await Context.Categories.FirstOrDefaultAsync(c => c.Name.ToLower() == name.ToLower());
 }
 
 public class UserRepository : Repository<User>, IUserRepository
@@ -33,8 +33,8 @@ public class TagRepository : Repository<Tag>, ITagRepository
 {
     public TagRepository(AppDbContext context) : base(context) { }
 
-    public async Task<Tag?> GetByNameAsync(string nombreNormalizado) =>
-        await Context.Tags.FirstOrDefaultAsync(e => e.Name == nombreNormalizado);
+    public async Task<Tag?> GetByNameAsync(string normalizedName) =>
+        await Context.Tags.FirstOrDefaultAsync(e => e.Name == normalizedName);
 
     public async Task<List<(Tag Tag, int Count)>> ListWithCountAsync()
     {

@@ -1,5 +1,5 @@
 import { apiClient } from './apiClient';
-import type { Etiqueta, MediaItem } from '../types';
+import type { Tag, MediaItem } from '../types';
 
 /**
  * v1.1 — Llamadas compartidas por VARIAS features (inbox, links y
@@ -7,31 +7,31 @@ import type { Etiqueta, MediaItem } from '../types';
  * lo que usan 2+ features "asciende" a lib/ — igual que apiClient.
  */
 
-export async function listarEtiquetas(): Promise<Etiqueta[]> {
-  const { data } = await apiClient.get<Etiqueta[]>('/etiquetas');
+export async function listTags(): Promise<Tag[]> {
+  const { data } = await apiClient.get<Tag[]>('/tags');
   return data;
 }
 
 /** RF-F06: editar la descripción re-sincroniza las etiquetas en el backend. */
-export async function actualizarDescripcion(
+export async function updateDescription(
   id: number,
-  descripcion: string | null
+  description: string | null
 ): Promise<MediaItem> {
-  const { data } = await apiClient.put<MediaItem>(`/items/${id}/descripcion`, { descripcion });
+  const { data } = await apiClient.put<MediaItem>(`/items/${id}/description`, { description });
   return data;
 }
 
 /**
  * v1.3 (RF-FP04): obtiene la fecha de publicación de un link bajo demanda.
- * Devuelve el item actualizado y el estado ("obtenida"/"sin_fecha"/"fallo").
+ * Devuelve el item actualizado y el estado ("fetched"/"no_date"/"failed").
  */
-export interface ResultadoFecha {
+export interface PublishedDateResult {
   item: MediaItem;
-  estado: 'obtenida' | 'sin_fecha' | 'fallo';
+  status: 'fetched' | 'no_date' | 'failed';
 }
 
-export async function obtenerFechaPublicacion(id: number): Promise<ResultadoFecha> {
-  const { data } = await apiClient.post<ResultadoFecha>(`/items/${id}/fecha-publicacion`);
+export async function getPublishedDate(id: number): Promise<PublishedDateResult> {
+  const { data } = await apiClient.post<PublishedDateResult>(`/items/${id}/published-date`);
   return data;
 }
 
@@ -43,19 +43,19 @@ export async function obtenerFechaPublicacion(id: number): Promise<ResultadoFech
  * FormData es la forma estándar del navegador de armar un formulario con
  * archivos; axios detecta el tipo y arma el multipart automáticamente.
  */
-export async function convertirAVideo(
+export async function convertToVideo(
   id: number,
-  archivo: File,
-  categoriaId: number,
-  estrellas: number | null,
-  descripcion: string | null
+  file: File,
+  categoryId: number,
+  stars: number | null,
+  description: string | null
 ): Promise<MediaItem> {
   const fd = new FormData();
-  fd.append('archivo', archivo);
-  fd.append('categoriaId', String(categoriaId));
-  if (estrellas !== null) fd.append('estrellas', String(estrellas));
-  if (descripcion) fd.append('descripcion', descripcion);
+  fd.append('file', file);
+  fd.append('categoryId', String(categoryId));
+  if (stars !== null) fd.append('stars', String(stars));
+  if (description) fd.append('description', description);
 
-  const { data } = await apiClient.post<MediaItem>(`/items/${id}/convertir-a-video`, fd);
+  const { data } = await apiClient.post<MediaItem>(`/items/${id}/convert-to-video`, fd);
   return data;
 }

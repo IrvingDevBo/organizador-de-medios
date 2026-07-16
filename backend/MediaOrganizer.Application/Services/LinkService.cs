@@ -37,7 +37,7 @@ public partial class LinkService : ILinkService
     private readonly IUnitOfWork _uow;
 
     [GeneratedRegex(@"https?://[^\s<>""']+", RegexOptions.IgnoreCase)]
-    private static partial Regex RegexUrl();
+    private static partial Regex UrlRegex();
 
     public LinkService(IUnitOfWork uow)
     {
@@ -49,43 +49,43 @@ public partial class LinkService : ILinkService
         // 1) Extract URLs del texto y deduplicar DENTRO del lote por la
         //    forma normalizada (RF-DUP02a): pegar dos veces el mismo link
         //    con distinto tracking cuenta como uno.
-        var candidatos = new List<(string Url, string Normalizada)>();
-        var vistasEnLote = new HashSet<string>();
-        var omitidos = new List<SkippedLinkDto>();
+        var candidates = new List<(string Url, string Normalized)>();
+        var seenInBatch = new HashSet<string>();
+        var skipped = new List<SkippedLinkDto>();
 
-        foreach (Match m in RegexUrl().Matches(request.Text))
+        foreach (Match m in UrlRegex().Matches(request.Text))
         {
             var url = m.Value.TrimEnd('.', ',', ')', ']');
-            var normalizada = UrlNormalizer.Normalize(url);
-            if (normalizada is null) continue;
-            if (!vistasEnLote.Add(normalizada))
+            var normalized = UrlNormalizer.Normalize(url);
+            if (normalized is null) continue;
+            if (!seenInBatch.Add(normalized))
             {
                 // Repetido DENTRO del mismo lote: también se reporta como
                 // omitido (criterio de aceptación 1: "el resumen reporta 2
                 // omitidos"). ItemId 0 = el sobreviviente es de este lote.
-                omitidos.Add(new SkippedLinkDto(url, "lote", 0));
+                skipped.Add(new SkippedLinkDto(url, "batch", 0));
                 continue;
             }
-            candidatos.Add((url, normalizada));
+            candidates.Add((url, normalized));
         }
 
         // 2) Verify contra todo el sistema en UNA consulta (RF-DUP02b)
-        var existentes = await _uow.Items.GetByNormalizedUrlsAsync(
-            candidatos.Select(c => c.Normalizada).ToList());
-        var porNormalizada = existentes.ToDictionary(i => i.NormalizedUrl!, i => i);
+        var existing = await _uow.Items.GetByNormalizedUrlsAsync(
+            candidates.Select(c => c.Normalized).ToList());
+        var byNormalized = existing.ToDictionary(i => i.NormalizedUrl!, i => i);
 
-        var agregados = 0;
-        foreach (var (url, normalizada) in candidatos)
+        var added = 0;
+        foreach (var (url, normalized) in candidates)
         {
-            if (porNormalizada.TryGetValue(normalizada, out var existente))
+            if (byNormalized.TryGetValue(normalized, out var existingItem))
             {
-                var motivo = existente.Status switch
+                var reason = existingItem.Status switch
                 {
-                    ItemStatus.Classified => "clasificado",
-                    ItemStatus.Pending => "pendiente",
+                    ItemStatus.Classified => "classified",
+                    ItemStatus.Pending => "pending",
                     _ => "inbox"
                 };
-                omitidos.Add(new SkippedLinkDto(url, motivo, existente.Id));
+                skipped.Add(new SkippedLinkDto(url, reason, existingItem.Id));
                 continue;
             }
 
@@ -94,30 +94,30 @@ public partial class LinkService : ILinkService
                 Type = ItemType.Link,
                 Name = url.Length > 120 ? url[..120] : url,
                 Url = url,
-                NormalizedUrl = normalizada,
+                NormalizedUrl = normalized,
                 Status = ItemStatus.Inbox,
                 AddedAt = DateTime.UtcNow
             });
-            agregados++;
+            added++;
         }
 
-        if (agregados > 0) await _uow.SaveChangesAsync();
+        if (added > 0) await _uow.SaveChangesAsync();
 
-        var sinClasificar = omitidos.Count(o => o.Reason != "clasificado");
-        var clasificados = omitidos.Count(o => o.Reason == "clasificado");
+        var unclassified = skipped.Count(o => o.Reason != "classified");
+        var classifiedCount = skipped.Count(o => o.Reason == "classified");
         return new AddLinksResponse(
-            agregados,
-            omitidos.Count,
-            candidatos.Select(c => c.Url).ToList(),
-            sinClasificar,
-            clasificados,
-            omitidos);
+            added,
+            skipped.Count,
+            candidates.Select(c => c.Url).ToList(),
+            unclassified,
+            classifiedCount,
+            skipped);
     }
 
     public async Task<List<MediaItemDto>> ListPendingAsync()
     {
-        var pendientes = await _uow.Items.GetPendingLinksAsync();
-        return pendientes.OrderBy(i => i.AddedAt).Select(i => i.ToDto()).ToList();
+        var pending = await _uow.Items.GetPendingLinksAsync();
+        return pending.OrderBy(i => i.AddedAt).Select(i => i.ToDto()).ToList();
     }
 
     // ─────────────── v1.2: limpieza de duplicados (RF-DUP05/06/07) ───────────────
@@ -139,50 +139,50 @@ public partial class LinkService : ILinkService
 
     public async Task<DuplicatesPreviewDto> CountDuplicatesAsync()
     {
-        var grupos = await GroupsDuplicatesAsync();
-        return new DuplicatesPreviewDto(grupos.Count, grupos.Sum(g => g.Count - 1));
+        var groups = await GroupsDuplicatesAsync();
+        return new DuplicatesPreviewDto(groups.Count, groups.Sum(g => g.Count - 1));
     }
 
     public async Task<DuplicatesCleanupDto> RemoveDuplicatesAsync()
     {
-        var grupos = await GroupsDuplicatesAsync();
-        var eliminados = 0;
-        var trasladados = 0;
+        var groups = await GroupsDuplicatesAsync();
+        var removed = 0;
+        var moved = 0;
 
-        foreach (var grupo in grupos)
+        foreach (var group in groups)
         {
             // Decisión (pregunta abierta 1 del PRD): se conserva el MÁS
             // ANTIGUO — el primero en llegar.
-            var conservado = grupo[0];
+            var kept = group[0];
 
-            foreach (var duplicado in grupo.Skip(1))
+            foreach (var duplicate in group.Skip(1))
             {
                 // RF-DUP07: si el duplicado tiene datos parciales que el
                 // conservado no tiene, se trasladan en lugar de perderse.
-                var huboTraslado = false;
-                if (conservado.Description is null && duplicado.Description is not null)
+                var dataMoved = false;
+                if (kept.Description is null && duplicate.Description is not null)
                 {
-                    conservado.Description = duplicado.Description;
-                    huboTraslado = true;
+                    kept.Description = duplicate.Description;
+                    dataMoved = true;
                 }
-                if (conservado.Stars is null && duplicado.Stars is not null)
+                if (kept.Stars is null && duplicate.Stars is not null)
                 {
-                    conservado.Stars = duplicado.Stars;
-                    huboTraslado = true;
+                    kept.Stars = duplicate.Stars;
+                    dataMoved = true;
                 }
-                if (huboTraslado) trasladados++;
+                if (dataMoved) moved++;
 
-                _uow.Items.Remove(duplicado); // links: viven solo en BD, no hay archivo
-                eliminados++;
+                _uow.Items.Remove(duplicate); // links: viven solo en BD, no hay archivo
+                removed++;
             }
 
             // Completar el campo si el conservado era un legado sin valor
-            conservado.NormalizedUrl ??= UrlNormalizer.Normalize(conservado.Url);
-            _uow.Items.Update(conservado);
+            kept.NormalizedUrl ??= UrlNormalizer.Normalize(kept.Url);
+            _uow.Items.Update(kept);
         }
 
-        if (eliminados > 0) await _uow.SaveChangesAsync();
-        return new DuplicatesCleanupDto(grupos.Count, eliminados, trasladados);
+        if (removed > 0) await _uow.SaveChangesAsync();
+        return new DuplicatesCleanupDto(groups.Count, removed, moved);
     }
 
     // ─────────────── v1.2: backfill de la migración ───────────────
@@ -198,26 +198,26 @@ public partial class LinkService : ILinkService
     public async Task BackfillNormalizedUrlsAsync()
     {
         var items = await _uow.Items.GetAllAsync();
-        var pendientes = items
+        var pending = items
             .Where(i => i.NormalizedUrl is null && (i.Url is not null || i.SourceUrl is not null))
             .OrderBy(i => i.AddedAt).ThenBy(i => i.Id)
             .ToList();
-        if (pendientes.Count == 0) return;
+        if (pending.Count == 0) return;
 
-        var usadas = (await _uow.Items.GetExistingNormalizedUrlsAsync())
+        var used = (await _uow.Items.GetExistingNormalizedUrlsAsync())
             .ToHashSet(StringComparer.Ordinal);
 
-        var huboCambios = false;
-        foreach (var item in pendientes)
+        var changed = false;
+        foreach (var item in pending)
         {
-            var normalizada = UrlNormalizer.Normalize(item.Url ?? item.SourceUrl);
-            if (normalizada is null || !usadas.Add(normalizada)) continue; // colisión: queda null
+            var normalized = UrlNormalizer.Normalize(item.Url ?? item.SourceUrl);
+            if (normalized is null || !used.Add(normalized)) continue; // colisión: queda null
 
-            item.NormalizedUrl = normalizada;
+            item.NormalizedUrl = normalized;
             _uow.Items.Update(item);
-            huboCambios = true;
+            changed = true;
         }
 
-        if (huboCambios) await _uow.SaveChangesAsync();
+        if (changed) await _uow.SaveChangesAsync();
     }
 }

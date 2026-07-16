@@ -24,8 +24,8 @@ public interface IMediaItemRepository : IRepository<MediaItem>
     /// normalizadas + URL) y etiquetas exactas (AND, RF-B03/B04).
     /// </summary>
     Task<List<MediaItem>> SearchClassifiedAsync(
-        int? categoryId, int? minStars, ItemType? tipo,
-        List<string> terminos, List<string> etiquetas);
+        int? categoryId, int? minStars, ItemType? type,
+        List<string> terms, List<string> tags);
 
     /// <summary>Item con sus etiquetas cargadas (para sincronizar/mapear).</summary>
     Task<MediaItem?> GetWithTagsAsync(int id);
@@ -47,7 +47,7 @@ public interface IMediaItemRepository : IRepository<MediaItem>
     Task<List<MediaItem>> GetLinksWithoutDateAsync();
 
     /// <summary>Busca un item de archivo por su ruta actual en disco.</summary>
-    Task<MediaItem?> GetByPathAsync(string ruta);
+    Task<MediaItem?> GetByPathAsync(string path);
 
     /// <summary>¿Existe ya un link con esta URL sin clasificar? (evita duplicar al pegar dos veces).</summary>
     Task<bool> LinkExistsAsync(string url);

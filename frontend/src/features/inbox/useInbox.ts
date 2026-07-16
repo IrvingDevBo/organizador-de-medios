@@ -10,46 +10,46 @@ import * as service from './inboxService';
  */
 export function useInbox() {
   const [items, setItems] = useState<MediaItem[]>([]);
-  const [indice, setIndice] = useState(0);
-  const [cargando, setCargando] = useState(true);
+  const [index, setIndex] = useState(0);
+  const [loading, setLoading] = useState(true);
 
-  const recargar = useCallback(async () => {
-    setCargando(true);
+  const reload = useCallback(async () => {
+    setLoading(true);
     try {
-      const data = await service.escanear();
+      const data = await service.scan();
       setItems(data);
-      setIndice(0);
+      setIndex(0);
     } finally {
-      setCargando(false);
+      setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void recargar();
-  }, [recargar]);
+    void reload();
+  }, [reload]);
 
   // useMemo: valor derivado del estado; se recalcula solo cuando cambia
-  const actual = useMemo(
-    () => (items.length > 0 && indice < items.length ? items[indice] : null),
-    [items, indice]
+  const current = useMemo(
+    () => (items.length > 0 && index < items.length ? items[index] : null),
+    [items, index]
   );
 
   /** Quita el item actual de la cola (ya clasificado/eliminado/pendiente) y avanza (PRD 7.1 paso 5). */
-  const quitarActual = useCallback(() => {
+  const removeCurrent = useCallback(() => {
     setItems((prev) => {
-      const nuevos = prev.filter((_, i) => i !== indice);
+      const next = prev.filter((_, i) => i !== index);
       // el índice se mantiene: al quitar, el siguiente elemento "cae" en él
-      setIndice((idx) => Math.min(idx, Math.max(0, nuevos.length - 1)));
-      return nuevos;
+      setIndex((idx) => Math.min(idx, Math.max(0, next.length - 1)));
+      return next;
     });
-  }, [indice]);
+  }, [index]);
 
   /** Saltar (RF-14): el item permanece en el inbox, solo avanzamos. */
-  const saltar = useCallback(() => {
-    setIndice((idx) => (idx + 1 < items.length ? idx + 1 : 0));
+  const skip = useCallback(() => {
+    setIndex((idx) => (idx + 1 < items.length ? idx + 1 : 0));
   }, [items.length]);
 
-  const irA = useCallback((i: number) => setIndice(i), []);
+  const goTo = useCallback((i: number) => setIndex(i), []);
 
-  return { items, actual, indice, cargando, recargar, quitarActual, saltar, irA };
+  return { items, current, index, loading, reload, removeCurrent, skip, goTo };
 }

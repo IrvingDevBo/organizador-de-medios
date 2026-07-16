@@ -1,6 +1,6 @@
 using MediaOrganizer.Application.Common;
 using MediaOrganizer.Application.Common.Exceptions;
-using MediaOrganizer.Application.DTOs.Descargas;
+using MediaOrganizer.Application.DTOs.Downloads;
 using MediaOrganizer.Application.DTOs.Items;
 using MediaOrganizer.Application.Interfaces;
 using MediaOrganizer.Domain.Enums;
@@ -43,10 +43,10 @@ public class DownloadService : IDownloadService
     private readonly DownloadSettings _settings;
 
     private readonly object _lock = new();
-    private DownloadStatusDto? _estado;
+    private DownloadStatusDto? _status;
     private CancellationTokenSource? _cts;
-    private DateTime _ultimoProgreso;
-    private bool _canceladoPorUser;
+    private DateTime _lastProgress;
+    private bool _cancelledByUser;
 
     public DownloadService(
         IVideoDownloader downloader,
@@ -64,7 +64,7 @@ public class DownloadService : IDownloadService
 
     public DownloadStatusDto? Status
     {
-        get { lock (_lock) return _estado; }
+        get { lock (_lock) return _status; }
     }
 
     public async Task StartAsync(StartDownloadRequest request)
@@ -75,10 +75,10 @@ public class DownloadService : IDownloadService
 
         lock (_lock)
         {
-            if (_estado is { Fase: "descargando" or "guardando" })
+            if (_status is { Phase: "downloading" or "saving" })
                 throw new ConflictException("Ya hay una descarga en curso. Espera a que termine o cancélala.");
-            _estado = new DownloadStatusDto(request.ItemId, "descargando", 0, null, null, null, null);
-            _canceladoPorUser = false;
+            _status = new DownloadStatusDto(request.ItemId, "downloading", 0, null, null, null, null);
+            _cancelledByUser = false;
         }
 
         // Validar el link y la categoría ANTES de lanzar la descarga
@@ -90,119 +90,119 @@ public class DownloadService : IDownloadService
             var item = await uow.Items.GetByIdAsync(request.ItemId);
             if (item is null || item.Type != ItemType.Link || item.Url is null)
             {
-                lock (_lock) _estado = null;
+                lock (_lock) _status = null;
                 throw new ConflictException("El elemento no es un link válido.");
             }
-            var categoria = await uow.Categories.GetByIdAsync(request.CategoryId);
-            if (categoria is null)
+            var category = await uow.Categories.GetByIdAsync(request.CategoryId);
+            if (category is null)
             {
-                lock (_lock) _estado = null;
+                lock (_lock) _status = null;
                 throw new NotFoundException("La categoría seleccionada no existe.");
             }
             url = item.Url;
         }
 
         _cts = new CancellationTokenSource();
-        _ultimoProgreso = DateTime.UtcNow;
+        _lastProgress = DateTime.UtcNow;
 
         // La descarga corre en segundo plano: la petición HTTP que la inició
         // vuelve enseguida y el frontend consulta el estado por polling.
-        _ = Task.Run(() => EjecutarAsync(request, url, _cts.Token));
+        _ = Task.Run(() => RunAsync(request, url, _cts.Token));
     }
 
     public void Cancel()
     {
         lock (_lock)
         {
-            if (_estado is not { Fase: "descargando" }) return;
-            _canceladoPorUser = true;
+            if (_status is not { Phase: "downloading" }) return;
+            _cancelledByUser = true;
         }
         _cts?.Cancel();
     }
 
-    private async Task EjecutarAsync(StartDownloadRequest request, string url, CancellationToken ct)
+    private async Task RunAsync(StartDownloadRequest request, string url, CancellationToken ct)
     {
         // Subcarpeta temporal única por descarga: limpiarla borra todo rastro
-        var carpetaTmp = Path.Combine(_settings.TempPath, Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(carpetaTmp);
+        var tmpFolder = Path.Combine(_settings.TempPath, Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tmpFolder);
 
         // Watchdog del PRD 4.5: sin progreso en N segundos → abortar
         using var watchdog = new CancellationTokenSource();
-        var vigilancia = VigilarProgresoAsync(watchdog.Token);
+        var watch = WatchProgressAsync(watchdog.Token);
 
         try
         {
-            var progreso = new Progress<double>(pct =>
+            var progress = new Progress<double>(pct =>
             {
-                _ultimoProgreso = DateTime.UtcNow;
+                _lastProgress = DateTime.UtcNow;
                 lock (_lock)
                 {
-                    if (_estado is { Fase: "descargando" })
-                        _estado = _estado with { Percent = pct, Message = $"Descargando… {pct:0}%" };
+                    if (_status is { Phase: "downloading" })
+                        _status = _status with { Percent = pct, Message = $"Descargando… {pct:0}%" };
                 }
             });
 
-            var resultado = await _downloader.DownloadAsync(url, carpetaTmp, progreso, ct);
+            var result = await _downloader.DownloadAsync(url, tmpFolder, progress, ct);
 
-            if (!resultado.Exito)
+            if (!result.Success)
             {
-                Fallar(request.ItemId, resultado.ErrorType ?? DownloadErrorType.Desconocido);
+                Fail(request.ItemId, result.ErrorType ?? DownloadErrorType.Unknown);
                 return;
             }
 
             // Descarga OK → guardado automático (RF-D04) con scope propio
             lock (_lock)
-                _estado = new DownloadStatusDto(request.ItemId, "guardando", 100, "Guardando…", null, null, null);
+                _status = new DownloadStatusDto(request.ItemId, "saving", 100, "Guardando…", null, null, null);
 
             MediaItemDto dto;
             using (var scope = _scopeFactory.CreateScope())
             {
                 var items = scope.ServiceProvider.GetRequiredService<IMediaItemService>();
                 dto = await items.ConvertLinkFromLocalFileAsync(
-                    request.ItemId, resultado.FilePath!,
+                    request.ItemId, result.FilePath!,
                     new ClassifyRequest(request.CategoryId, request.Stars, request.Description));
             }
 
             lock (_lock)
-                _estado = new DownloadStatusDto(
-                    request.ItemId, "exito", 100,
+                _status = new DownloadStatusDto(
+                    request.ItemId, "success", 100,
                     $"Video descargado y guardado en {dto.CategoryName}.", null, null, dto);
         }
         catch (OperationCanceledException)
         {
-            if (_canceladoPorUser)
+            if (_cancelledByUser)
             {
                 // Cancelación limpia (RF-D08): sin estado de error, link intacto
-                lock (_lock) _estado = null;
+                lock (_lock) _status = null;
             }
             else
             {
                 // La canceló el watchdog por falta de progreso
-                Fallar(request.ItemId, DownloadErrorType.Red);
+                Fail(request.ItemId, DownloadErrorType.Network);
             }
         }
         catch (Exception ex)
         {
-            Fallar(request.ItemId, DownloadErrorType.Desconocido, ex.Message);
+            Fail(request.ItemId, DownloadErrorType.Unknown, ex.Message);
         }
         finally
         {
             watchdog.Cancel();
-            await vigilancia;
+            await watch;
             // RF-D08: el área temporal de ESTA descarga se borra siempre
-            try { if (Directory.Exists(carpetaTmp)) Directory.Delete(carpetaTmp, recursive: true); }
+            try { if (Directory.Exists(tmpFolder)) Directory.Delete(tmpFolder, recursive: true); }
             catch { /* la limpieza global del arranque lo reintentará */ }
         }
     }
 
-    private async Task VigilarProgresoAsync(CancellationToken ct)
+    private async Task WatchProgressAsync(CancellationToken ct)
     {
         try
         {
             while (!ct.IsCancellationRequested)
             {
                 await Task.Delay(TimeSpan.FromSeconds(5), ct);
-                if ((DateTime.UtcNow - _ultimoProgreso).TotalSeconds > _settings.NoProgressTimeoutSeconds)
+                if ((DateTime.UtcNow - _lastProgress).TotalSeconds > _settings.NoProgressTimeoutSeconds)
                 {
                     _cts?.Cancel();
                     return;
@@ -213,26 +213,26 @@ public class DownloadService : IDownloadService
     }
 
     /// <summary>Mapeo tipo de error → mensajes del PRD 4.3/4.4 (título + motivo).</summary>
-    private void Fallar(int itemId, DownloadErrorType tipo, string? detalle = null)
+    private void Fail(int itemId, DownloadErrorType type, string? detail = null)
     {
-        var (mensaje, motivo) = tipo switch
+        var (message, reason) = type switch
         {
-            DownloadErrorType.NoEsVideo =>
+            DownloadErrorType.NotAVideo =>
                 ("Este link no contiene un video.", (string?)null),
-            DownloadErrorType.PrivadoOEliminado =>
+            DownloadErrorType.PrivateOrDeleted =>
                 ("No fue posible descargar el video.", "El contenido es privado o fue eliminado."),
-            DownloadErrorType.RequiereLogin =>
+            DownloadErrorType.LoginRequired =>
                 ("No fue posible descargar el video.", "El contenido requiere iniciar sesión; no es posible descargarlo."),
-            DownloadErrorType.NoPermitido =>
+            DownloadErrorType.NotAllowed =>
                 ("No fue posible descargar el video.", "La plataforma no permite la descarga."),
-            DownloadErrorType.Red =>
+            DownloadErrorType.Network =>
                 ("No fue posible descargar el video.", "Falló la conexión — puedes reintentar."),
-            DownloadErrorType.TamanoExcedido =>
+            DownloadErrorType.SizeExceeded =>
                 ("No fue posible descargar el video.", $"Supera el tamaño máximo configurado ({_settings.MaxSizeMB} MB)."),
-            _ => ("No fue posible descargar el video.", detalle)
+            _ => ("No fue posible descargar el video.", detail)
         };
 
         lock (_lock)
-            _estado = new DownloadStatusDto(itemId, "error", 0, mensaje, motivo, tipo.ToString(), null);
+            _status = new DownloadStatusDto(itemId, "error", 0, message, reason, type.ToString(), null);
     }
 }

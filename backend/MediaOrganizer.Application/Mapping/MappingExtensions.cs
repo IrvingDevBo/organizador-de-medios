@@ -39,6 +39,6 @@ public static class MappingExtensions
         item.PublishedAt,
         item.PublishedAtChecked);
 
-    public static CategoryDto ToDto(this Category categoria, int cantidadItems) =>
-        new(categoria.Id, categoria.Name, categoria.Folder, cantidadItems, categoria.Icon);
+    public static CategoryDto ToDto(this Category category, int itemCount) =>
+        new(category.Id, category.Name, category.Folder, itemCount, category.Icon);
 }

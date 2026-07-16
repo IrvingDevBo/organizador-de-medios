@@ -3,9 +3,9 @@ import { Layout } from './components/Layout';
 import { LoginPage } from './features/auth/LoginPage';
 import { ProtectedRoute } from './features/auth/ProtectedRoute';
 import { RegisterPage } from './features/auth/RegisterPage';
-import { BibliotecaPage } from './features/biblioteca/BibliotecaPage';
-import { CategoriasPage } from './features/categorias/CategoriasPage';
-import { ConfiguracionPage } from './features/configuracion/ConfiguracionPage';
+import { LibraryPage } from './features/library/LibraryPage';
+import { CategoriesPage } from './features/categories/CategoriesPage';
+import { SettingsPage } from './features/settings/SettingsPage';
 import { InboxPage } from './features/inbox/InboxPage';
 import { LinksPage } from './features/links/LinksPage';
 
@@ -26,9 +26,9 @@ export default function App() {
         <Route element={<Layout />}>
           <Route path="/" element={<InboxPage />} />
           <Route path="/links" element={<LinksPage />} />
-          <Route path="/biblioteca" element={<BibliotecaPage />} />
-          <Route path="/categorias" element={<CategoriasPage />} />
-          <Route path="/configuracion" element={<ConfiguracionPage />} />
+          <Route path="/library" element={<LibraryPage />} />
+          <Route path="/categories" element={<CategoriesPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
         </Route>
       </Route>
     </Routes>

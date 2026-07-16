@@ -42,34 +42,34 @@ public class AuthService : IAuthService
     {
         var email = request.Email.Trim().ToLowerInvariant();
 
-        var existente = await _uow.Users.GetByEmailAsync(email);
-        if (existente is not null)
+        var existing = await _uow.Users.GetByEmailAsync(email);
+        if (existing is not null)
             throw new ConflictException("Ya existe un usuario registrado con ese email.");
 
-        var usuario = new User
+        var user = new User
         {
             Email = email,
             PasswordHash = _hasher.Hash(request.Password), // nunca texto plano
             RegisteredAt = DateTime.UtcNow
         };
 
-        await _uow.Users.AddAsync(usuario);
+        await _uow.Users.AddAsync(user);
         await _uow.SaveChangesAsync();
 
-        var (token, expira) = _jwt.GenerateToken(usuario);
-        return new AuthResponse(token, usuario.Email, expira);
+        var (token, expiresAt) = _jwt.GenerateToken(user);
+        return new AuthResponse(token, user.Email, expiresAt);
     }
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request)
     {
-        var usuario = await _uow.Users.GetByEmailAsync(request.Email.Trim().ToLowerInvariant());
+        var user = await _uow.Users.GetByEmailAsync(request.Email.Trim().ToLowerInvariant());
 
         // Mensaje genérico a propósito: no revelamos si el email existe
         // (buena práctica de seguridad contra enumeración de usuarios).
-        if (usuario is null || !_hasher.Verify(request.Password, usuario.PasswordHash))
+        if (user is null || !_hasher.Verify(request.Password, user.PasswordHash))
             throw new ConflictException("Email o contraseña incorrectos.");
 
-        var (token, expira) = _jwt.GenerateToken(usuario);
-        return new AuthResponse(token, usuario.Email, expira);
+        var (token, expiresAt) = _jwt.GenerateToken(user);
+        return new AuthResponse(token, user.Email, expiresAt);
     }
 }

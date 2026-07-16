@@ -9,7 +9,7 @@ import { apiClient } from '../../lib/apiClient';
 export interface AuthResponse {
   token: string;
   email: string;
-  expiraEn: string;
+  expiresAt: string;
 }
 
 export async function login(email: string, password: string): Promise<AuthResponse> {

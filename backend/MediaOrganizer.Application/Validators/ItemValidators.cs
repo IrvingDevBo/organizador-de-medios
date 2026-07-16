@@ -24,9 +24,9 @@ public class ClassifyRequestValidator : AbstractValidator<ClassifyRequest>
 }
 
 /// <summary>v1.1 — edición de descripción desde la biblioteca (RF-F06).</summary>
-public class ActualizarDescriptionValidator : AbstractValidator<UpdateDescriptionRequest>
+public class UpdateDescriptionValidator : AbstractValidator<UpdateDescriptionRequest>
 {
-    public ActualizarDescriptionValidator()
+    public UpdateDescriptionValidator()
     {
         RuleFor(x => x.Description)
             .MaximumLength(2000).WithMessage("La descripción no puede superar los 2000 caracteres.");
@@ -67,8 +67,8 @@ public class SaveSettingsValidator : AbstractValidator<SaveSettingsRequest>
         // v1.4: la carpeta "Para eliminar" es opcional; si viene, no puede
         // ser la misma que el inbox (el escaneo la excluiría entera).
         RuleFor(x => x.ToDeletePath)
-            .Must((req, ruta) => string.IsNullOrWhiteSpace(ruta) ||
-                !string.Equals(ruta.TrimEnd('\\'), req.InboxPath?.TrimEnd('\\'),
+            .Must((req, path) => string.IsNullOrWhiteSpace(path) ||
+                !string.Equals(path.TrimEnd('\\'), req.InboxPath?.TrimEnd('\\'),
                     StringComparison.OrdinalIgnoreCase))
             .WithMessage("La carpeta 'Para eliminar' no puede ser la misma que el inbox.");
     }

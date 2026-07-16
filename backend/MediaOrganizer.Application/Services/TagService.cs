@@ -34,8 +34,8 @@ public class TagService : ITagService
 
     public async Task<List<TagDto>> ListAsync()
     {
-        var lista = await _uow.Tags.ListWithCountAsync();
-        return lista
+        var list = await _uow.Tags.ListWithCountAsync();
+        return list
             .Where(x => x.Count > 0)
             .OrderByDescending(x => x.Count)
             .ThenBy(x => x.Tag.Name)
@@ -46,28 +46,28 @@ public class TagService : ITagService
     public async Task SyncAsync(MediaItem item)
     {
         // El item debe venir con ItemTags cargadas (GetWithTagsAsync)
-        var deseadas = HashtagExtractor.Extract(item.Description);
-        var nombresDeseados = deseadas.Select(d => d.Name).ToHashSet();
+        var desired = HashtagExtractor.Extract(item.Description);
+        var desiredNames = desired.Select(d => d.Name).ToHashSet();
 
         // 1) Remove las asociaciones cuyo hashtag ya no está en el texto
-        var sobrantes = item.ItemTags
-            .Where(ie => !nombresDeseados.Contains(ie.Tag.Name))
+        var obsolete = item.ItemTags
+            .Where(ie => !desiredNames.Contains(ie.Tag.Name))
             .ToList();
-        foreach (var s in sobrantes) item.ItemTags.Remove(s);
+        foreach (var s in obsolete) item.ItemTags.Remove(s);
 
         // 2) Agregar las nuevas (creando la etiqueta global si no existía)
-        var actuales = item.ItemTags.Select(ie => ie.Tag.Name).ToHashSet();
-        foreach (var (nombre, display) in deseadas)
+        var current = item.ItemTags.Select(ie => ie.Tag.Name).ToHashSet();
+        foreach (var (name, display) in desired)
         {
-            if (actuales.Contains(nombre)) continue;
+            if (current.Contains(name)) continue;
 
-            var etiqueta = await _uow.Tags.GetByNameAsync(nombre);
-            if (etiqueta is null)
+            var tag = await _uow.Tags.GetByNameAsync(name);
+            if (tag is null)
             {
-                etiqueta = new Tag { Name = nombre, Display = display };
-                await _uow.Tags.AddAsync(etiqueta);
+                tag = new Tag { Name = name, Display = display };
+                await _uow.Tags.AddAsync(tag);
             }
-            item.ItemTags.Add(new ItemTag { Item = item, Tag = etiqueta });
+            item.ItemTags.Add(new ItemTag { Item = item, Tag = tag });
         }
     }
 }

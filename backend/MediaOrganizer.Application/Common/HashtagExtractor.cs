@@ -13,7 +13,7 @@ public static partial class HashtagExtractor
     // \p{L} = cualquier letra Unicode (incluye ñ y acentuadas),
     // \p{N} = cualquier dígito. GeneratedRegex: compilada en compile-time.
     [GeneratedRegex(@"#([\p{L}\p{N}_]+)")]
-    private static partial Regex RegexHashtag();
+    private static partial Regex HashtagRegex();
 
     /// <summary>
     /// Devuelve los hashtags del texto como pares (normalizado, display).
@@ -21,19 +21,19 @@ public static partial class HashtagExtractor
     /// — deduplicados por la forma normalizada (RF-F05), conservando como
     /// display la primera forma en que se escribió.
     /// </summary>
-    public static List<(string Name, string Display)> Extract(string? texto)
+    public static List<(string Name, string Display)> Extract(string? text)
     {
-        var resultado = new List<(string, string)>();
-        if (string.IsNullOrWhiteSpace(texto)) return resultado;
+        var result = new List<(string, string)>();
+        if (string.IsNullOrWhiteSpace(text)) return result;
 
-        var vistos = new HashSet<string>();
-        foreach (Match m in RegexHashtag().Matches(texto))
+        var seen = new HashSet<string>();
+        foreach (Match m in HashtagRegex().Matches(text))
         {
             var display = m.Groups[1].Value;
-            var nombre = TextNormalizer.Normalize(display);
-            if (nombre.Length > 0 && vistos.Add(nombre))
-                resultado.Add((nombre, display));
+            var name = TextNormalizer.Normalize(display);
+            if (name.Length > 0 && seen.Add(name))
+                result.Add((name, display));
         }
-        return resultado;
+        return result;
     }
 }

@@ -21,32 +21,33 @@ public interface IVideoDownloader
     /// (el PRD trata el fallo como estado de primera clase, no excepción).
     /// </summary>
     Task<DownloadResult> DownloadAsync(
-        string url, string carpetaDestino, IProgress<double> progreso, CancellationToken ct);
+        string url, string targetFolder, IProgress<double> progress, CancellationToken ct);
 }
 
 /// <summary>Result tipificado: éxito con la ruta del archivo, o error clasificado.</summary>
 public record DownloadResult(
-    bool Exito,
+    bool Success,
     string? FilePath,
     DownloadErrorType? ErrorType,
     string? TechnicalDetail)
 {
-    public static DownloadResult Ok(string ruta) => new(true, ruta, null, null);
-    public static DownloadResult Error(DownloadErrorType tipo, string? detalle = null) =>
-        new(false, null, tipo, detalle);
+    public static DownloadResult Ok(string path) => new(true, path, null, null);
+    public static DownloadResult Error(DownloadErrorType type, string? detail = null) =>
+        new(false, null, type, detail);
 }
 
 /// <summary>
 /// Clasificación de fallos (PRD 6.2): cada tipo tiene su mensaje de usuario
 /// en lenguaje simple. El mapeo texto-técnico→tipo lo hace Infrastructure.
+/// El nombre del miembro viaja al frontend en DownloadStatusDto.ErrorType.
 /// </summary>
 public enum DownloadErrorType
 {
-    NoEsVideo,          // "Este link no contiene un video"
-    PrivadoOEliminado,  // "El contenido es privado o fue eliminado"
-    RequiereLogin,      // "El contenido requiere iniciar sesión"
-    NoPermitido,        // DRM: "La plataforma no permite la descarga"
-    Red,                // "Falló la conexión — puedes reintentar"
-    TamanoExcedido,     // supera el tope configurado
-    Desconocido         // genérico
+    NotAVideo,          // "Este link no contiene un video"
+    PrivateOrDeleted,   // "El contenido es privado o fue eliminado"
+    LoginRequired,      // "El contenido requiere iniciar sesión"
+    NotAllowed,         // DRM: "La plataforma no permite la descarga"
+    Network,            // "Falló la conexión — puedes reintentar"
+    SizeExceeded,       // supera el tope configurado
+    Unknown             // genérico
 }

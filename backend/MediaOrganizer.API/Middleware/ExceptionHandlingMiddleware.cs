@@ -33,16 +33,16 @@ public class ExceptionHandlingMiddleware
         }
         catch (NotFoundException ex)
         {
-            await EscribirError(context, StatusCodes.Status404NotFound, ex.Message);
+            await WriteError(context, StatusCodes.Status404NotFound, ex.Message);
         }
         catch (ConflictException ex)
         {
-            await EscribirError(context, StatusCodes.Status409Conflict, ex.Message);
+            await WriteError(context, StatusCodes.Status409Conflict, ex.Message);
         }
         catch (UnauthorizedAccessException ex)
         {
             // Ej.: la app no tiene permisos de Windows sobre una carpeta
-            await EscribirError(context, StatusCodes.Status403Forbidden,
+            await WriteError(context, StatusCodes.Status403Forbidden,
                 $"Sin permisos del sistema de archivos: {ex.Message}");
         }
         catch (Exception ex)
@@ -50,16 +50,16 @@ public class ExceptionHandlingMiddleware
             // Error no previsto: se loguea completo pero al cliente solo va
             // un mensaje genérico (no exponer stack traces es buena práctica).
             _logger.LogError(ex, "Error no controlado en {Ruta}", context.Request.Path);
-            await EscribirError(context, StatusCodes.Status500InternalServerError,
+            await WriteError(context, StatusCodes.Status500InternalServerError,
                 "Ocurrió un error inesperado en el servidor.");
         }
     }
 
-    private static Task EscribirError(HttpContext context, int statusCode, string mensaje)
+    private static Task WriteError(HttpContext context, int statusCode, string message)
     {
         context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/json";
-        var json = JsonSerializer.Serialize(new { error = mensaje });
+        var json = JsonSerializer.Serialize(new { error = message });
         return context.Response.WriteAsync(json);
     }
 }

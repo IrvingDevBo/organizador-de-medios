@@ -106,17 +106,17 @@ builder.Services
                 return Task.CompletedTask;
             },
 
-            // v1.5: el token lleva el claim "espacio" (ver JwtTokenGenerator).
+            // v1.5: el token lleva el claim "workspace" (ver JwtTokenGenerator).
             // Si no coincide con el espacio ACTIVO, se rechaza: la sesión de
             // un espacio no sirve en otro (RF-E07) aunque ambos tengan un
             // usuario con el mismo id. Tras cambiar de espacio, el 401
             // resultante manda al login — exactamente el flujo del PRD.
             OnTokenValidated = context =>
             {
-                var registro = context.HttpContext.RequestServices
+                var registry = context.HttpContext.RequestServices
                     .GetRequiredService<MediaOrganizer.Application.Interfaces.IWorkspaceRegistry>();
-                var claim = context.Principal?.FindFirst("espacio")?.Value;
-                if (!string.Equals(claim, registro.ActiveName, StringComparison.Ordinal))
+                var claim = context.Principal?.FindFirst("workspace")?.Value;
+                if (!string.Equals(claim, registry.ActiveName, StringComparison.Ordinal))
                     context.Fail("El token pertenece a otro espacio de trabajo.");
                 return Task.CompletedTask;
             }
@@ -185,18 +185,18 @@ using (var scope = app.Services.CreateScope())
 // v1.2 (PRD descarga, 6.1): limpiar temporales huérfanos de descargas
 // interrumpidas, y avisar en el arranque si el motor no está disponible.
 {
-    var descargaSettings = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<DownloadSettings>>().Value;
+    var downloadSettings = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<DownloadSettings>>().Value;
     try
     {
-        if (Directory.Exists(descargaSettings.TempPath))
-            Directory.Delete(descargaSettings.TempPath, recursive: true);
-        Directory.CreateDirectory(descargaSettings.TempPath);
+        if (Directory.Exists(downloadSettings.TempPath))
+            Directory.Delete(downloadSettings.TempPath, recursive: true);
+        Directory.CreateDirectory(downloadSettings.TempPath);
     }
     catch { /* no impedir el arranque por un temporal bloqueado */ }
 
-    var descargas = app.Services.GetRequiredService<MediaOrganizer.Application.Services.IDownloadService>();
-    if (!descargas.Engine.Disponible)
-        app.Logger.LogWarning("Motor de descarga no disponible: {Reason}", descargas.Engine.Message);
+    var downloads = app.Services.GetRequiredService<MediaOrganizer.Application.Services.IDownloadService>();
+    if (!downloads.Engine.Available)
+        app.Logger.LogWarning("Motor de descarga no disponible: {Reason}", downloads.Engine.Message);
 }
 
 // --- 3) Pipeline de middleware (¡el orden importa!) ---

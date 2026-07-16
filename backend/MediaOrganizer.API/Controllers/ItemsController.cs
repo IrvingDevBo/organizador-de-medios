@@ -1,4 +1,4 @@
-using MediaOrganizer.Application.DTOs.Fechas;
+using MediaOrganizer.Application.DTOs.Dates;
 using MediaOrganizer.Application.DTOs.Items;
 using MediaOrganizer.Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -38,7 +38,7 @@ public class ItemsController : ControllerBase
 
     /// <summary>Cambia la calificación (1..5 o null para quitarla).</summary>
     [HttpPut("{id:int}/stars")]
-    public async Task<ActionResult<MediaItemDto>> CambiarStars(int id, StarsRequest request) =>
+    public async Task<ActionResult<MediaItemDto>> ChangeStars(int id, StarsRequest request) =>
         Ok(await _service.ChangeStarsAsync(id, request));
 
     /// <summary>Envía el archivo a la papelera de Windows y borra el registro.</summary>
@@ -67,8 +67,8 @@ public class ItemsController : ControllerBase
 
     /// <summary>v1.3 — Obtiene la fecha de publicación de un link bajo demanda (RF-FP04).</summary>
     [HttpPost("{id:int}/published-date")]
-    public async Task<ActionResult<PublishedDateResultDto>> ObtenerPublishedAt(int id) =>
-        Ok(await _service.ObtenerPublishedAtAsync(id));
+    public async Task<ActionResult<PublishedDateResultDto>> GetPublishedAt(int id) =>
+        Ok(await _service.GetPublishedAtAsync(id));
 
     /// <summary>
     /// Convierte un link en video (PRD link→video, RF-L04).
@@ -85,20 +85,20 @@ public class ItemsController : ControllerBase
     [RequestFormLimits(MultipartBodyLengthLimit = 2_147_483_648)]
     public async Task<ActionResult<MediaItemDto>> ConvertToVideo(
         int id,
-        IFormFile archivo,
-        [FromForm] int categoriaId,
-        [FromForm] int? estrellas,
-        [FromForm] string? descripcion)
+        IFormFile file,
+        [FromForm] int categoryId,
+        [FromForm] int? stars,
+        [FromForm] string? description)
     {
-        if (archivo is null || archivo.Length == 0)
+        if (file is null || file.Length == 0)
             return BadRequest(new { error = "Debes adjuntar un archivo de video." });
 
         // El stream del archivo subido se pasa a la capa Application, que no
         // conoce IFormFile (tipo de ASP.NET): separación de capas intacta.
-        await using var stream = archivo.OpenReadStream();
+        await using var stream = file.OpenReadStream();
         var dto = await _service.ConvertLinkToVideoAsync(
-            id, stream, archivo.FileName,
-            new ClassifyRequest(categoriaId, estrellas, descripcion));
+            id, stream, file.FileName,
+            new ClassifyRequest(categoryId, stars, description));
 
         return Ok(dto);
     }

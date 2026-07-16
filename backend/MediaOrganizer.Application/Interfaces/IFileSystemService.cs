@@ -9,9 +9,9 @@ namespace MediaOrganizer.Application.Interfaces;
 /// </summary>
 public interface IFileSystemService
 {
-    bool DirectoryExists(string ruta);
-    void CreateDirectory(string ruta);
-    bool FileExists(string ruta);
+    bool DirectoryExists(string path);
+    void CreateDirectory(string path);
+    bool FileExists(string path);
 
     /// <summary>
     /// Lista rutas absolutas de todos los archivos de una carpeta.
@@ -19,30 +19,30 @@ public interface IFileSystemService
     /// primero — así los archivos anidados (por chat, por fecha, por unzip)
     /// dejan de ser invisibles para el escaneo.
     /// </summary>
-    List<string> ListFiles(string carpeta);
+    List<string> ListFiles(string folder);
 
     /// <summary>
     /// v1.4 (RF-REC03/REC04): tras mover un archivo, borra su carpeta de
     /// origen si quedó vacía y sigue subiendo por el árbol borrando vacías,
     /// SIN pasar nunca la raíz indicada y SIN tocar carpetas con contenido.
     /// </summary>
-    void CleanEmptyFolders(string carpeta, string raiz);
+    void CleanEmptyFolders(string folder, string root);
 
     /// <summary>v1.4 (RF-DEL04): abre una CARPETA en el Explorador de Windows.</summary>
-    void OpenFolderInExplorer(string ruta);
+    void OpenFolderInExplorer(string path);
 
     /// <summary>v1.5 (RF-E09): lee un archivo de texto, o null si no existe (marcador de espacio).</summary>
-    string? ReadTextIfExists(string ruta);
+    string? ReadTextIfExists(string path);
 
     /// <summary>v1.5 (RF-E09): escribe un archivo de texto (marcador de espacio).</summary>
-    void WriteText(string ruta, string contenido);
+    void WriteText(string path, string content);
 
     /// <summary>
     /// Mueve un archivo a la carpeta destino. Si ya existe uno con el mismo
     /// nombre, renombra con sufijo incremental "nombre (2).ext" — NUNCA
     /// sobrescribe (PRD 8.4). Devuelve la ruta final resultante.
     /// </summary>
-    string MoveFile(string rutaOrigen, string carpetaDestino);
+    string MoveFile(string sourcePath, string targetFolder);
 
     /// <summary>
     /// v1.1 (PRD link→video): escribe un stream (archivo subido desde el
@@ -50,24 +50,24 @@ public interface IFileSystemService
     /// colisión de nombres que MoveFile (sufijo incremental, nunca
     /// sobrescribir). Devuelve la ruta final.
     /// </summary>
-    Task<string> SaveStreamAsync(Stream contenido, string carpetaDestino, string nombreFile);
+    Task<string> SaveStreamAsync(Stream content, string targetFolder, string fileName);
 
     /// <summary>
     /// v1.1: borra un archivo directamente (sin papelera). SOLO para revertir
     /// una copia que la propia app acaba de escribir y cuya transacción de BD
     /// falló — el original del usuario sigue intacto en su máquina.
     /// </summary>
-    void DeleteFileDirect(string ruta);
+    void DeleteFileDirect(string path);
 
     /// <summary>Renombra una carpeta (al renombrar una categoría, PRD 6.1).</summary>
-    void RenameDirectorio(string rutaActual, string rutaNueva);
+    void RenameDirectory(string currentPath, string newPath);
 
     /// <summary>Elimina una carpeta solo si está vacía.</summary>
-    void DeleteEmptyDirectory(string ruta);
+    void DeleteEmptyDirectory(string path);
 
     /// <summary>Envía un archivo a la PAPELERA de Windows (RF-13: nunca borrado permanente).</summary>
-    void SendToRecycleBin(string ruta);
+    void SendToRecycleBin(string path);
 
     /// <summary>Abre el explorador de Windows con el archivo seleccionado (RF-15).</summary>
-    void OpenInExplorer(string ruta);
+    void OpenInExplorer(string path);
 }

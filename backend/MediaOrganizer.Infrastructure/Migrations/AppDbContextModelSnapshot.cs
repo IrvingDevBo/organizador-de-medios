@@ -17,77 +17,192 @@ namespace MediaOrganizer.Infrastructure.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "8.0.11");
 
-            modelBuilder.Entity("MediaOrganizer.Domain.Entities.CampoCategoria", b =>
+            modelBuilder.Entity("MediaOrganizer.Domain.Entities.Category", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("CategoriaId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Nombre")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CategoriaId");
-
-                    b.ToTable("CamposCategoria");
-                });
-
-            modelBuilder.Entity("MediaOrganizer.Domain.Entities.Categoria", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Carpeta")
+                    b.Property<string>("Folder")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Icono")
+                    b.Property<string>("Icon")
                         .HasMaxLength(16)
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Nombre")
+                    b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Nombre")
+                    b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("Categorias");
+                    b.ToTable("Categories");
                 });
 
-            modelBuilder.Entity("MediaOrganizer.Domain.Entities.Configuracion", b =>
+            modelBuilder.Entity("MediaOrganizer.Domain.Entities.CategoryField", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("RutaInbox")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("INTEGER");
 
-                    b.Property<string>("RutaOrganizado")
+                    b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("RutaParaEliminar")
+                        .HasMaxLength(80)
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 
-                    b.ToTable("Configuraciones");
+                    b.HasIndex("CategoryId");
+
+                    b.ToTable("CategoryFields");
                 });
 
-            modelBuilder.Entity("MediaOrganizer.Domain.Entities.Etiqueta", b =>
+            modelBuilder.Entity("MediaOrganizer.Domain.Entities.ItemFieldValue", b =>
+                {
+                    b.Property<int>("ItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("FieldId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ItemId", "FieldId");
+
+                    b.HasIndex("FieldId");
+
+                    b.ToTable("ItemFieldValues");
+                });
+
+            modelBuilder.Entity("MediaOrganizer.Domain.Entities.ItemTag", b =>
+                {
+                    b.Property<int>("ItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TagId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ItemId", "TagId");
+
+                    b.HasIndex("TagId");
+
+                    b.ToTable("ItemTags");
+                });
+
+            modelBuilder.Entity("MediaOrganizer.Domain.Entities.MediaItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("CategoryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("ClassifiedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CurrentPath")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NormalizedDescription")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("NormalizedUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("PublishedAtChecked")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SourceUrl")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("Stars")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Url")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("NormalizedName");
+
+                    b.HasIndex("NormalizedUrl")
+                        .IsUnique();
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("Items");
+                });
+
+            modelBuilder.Entity("MediaOrganizer.Domain.Entities.Settings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("InboxPath")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OrganizedPath")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ToDeletePath")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Settings");
+                });
+
+            modelBuilder.Entity("MediaOrganizer.Domain.Entities.Tag", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -98,135 +213,20 @@ namespace MediaOrganizer.Infrastructure.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Nombre")
+                    b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Nombre")
+                    b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("Etiquetas");
+                    b.ToTable("Tags");
                 });
 
-            modelBuilder.Entity("MediaOrganizer.Domain.Entities.ItemEtiqueta", b =>
-                {
-                    b.Property<int>("ItemId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("EtiquetaId")
-                        .HasColumnType("INTEGER");
-
-                    b.HasKey("ItemId", "EtiquetaId");
-
-                    b.HasIndex("EtiquetaId");
-
-                    b.ToTable("ItemEtiquetas");
-                });
-
-            modelBuilder.Entity("MediaOrganizer.Domain.Entities.ItemValorCampo", b =>
-                {
-                    b.Property<int>("ItemId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("CampoId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Valor")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("ItemId", "CampoId");
-
-                    b.HasIndex("CampoId");
-
-                    b.ToTable("ItemValoresCampo");
-                });
-
-            modelBuilder.Entity("MediaOrganizer.Domain.Entities.MediaItem", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int?>("CategoriaId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Descripcion")
-                        .HasMaxLength(2000)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("DescripcionNormalizada")
-                        .HasMaxLength(2000)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Estado")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("TEXT");
-
-                    b.Property<int?>("Estrellas")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<DateTime?>("FechaClasificacion")
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime>("FechaIngreso")
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime?>("FechaPublicacion")
-                        .HasColumnType("TEXT");
-
-                    b.Property<bool>("FechaPublicacionConsultada")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Nombre")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("NombreNormalizado")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(300)
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
-
-                    b.Property<string>("RutaActual")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Tipo")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Url")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("UrlNormalizada")
-                        .HasMaxLength(500)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("UrlOrigen")
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CategoriaId");
-
-                    b.HasIndex("Estado");
-
-                    b.HasIndex("NombreNormalizado");
-
-                    b.HasIndex("UrlNormalizada")
-                        .IsUnique();
-
-                    b.ToTable("Items");
-                });
-
-            modelBuilder.Entity("MediaOrganizer.Domain.Entities.Usuario", b =>
+            modelBuilder.Entity("MediaOrganizer.Domain.Entities.User", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -237,11 +237,11 @@ namespace MediaOrganizer.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
-                    b.Property<DateTime>("FechaRegistro")
-                        .HasColumnType("TEXT");
-
                     b.Property<string>("PasswordHash")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("RegisteredAt")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
@@ -249,44 +249,25 @@ namespace MediaOrganizer.Infrastructure.Migrations
                     b.HasIndex("Email")
                         .IsUnique();
 
-                    b.ToTable("Usuarios");
+                    b.ToTable("Users");
                 });
 
-            modelBuilder.Entity("MediaOrganizer.Domain.Entities.CampoCategoria", b =>
+            modelBuilder.Entity("MediaOrganizer.Domain.Entities.CategoryField", b =>
                 {
-                    b.HasOne("MediaOrganizer.Domain.Entities.Categoria", "Categoria")
+                    b.HasOne("MediaOrganizer.Domain.Entities.Category", "Category")
                         .WithMany()
-                        .HasForeignKey("CategoriaId")
+                        .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("Categoria");
+                    b.Navigation("Category");
                 });
 
-            modelBuilder.Entity("MediaOrganizer.Domain.Entities.ItemEtiqueta", b =>
+            modelBuilder.Entity("MediaOrganizer.Domain.Entities.ItemFieldValue", b =>
                 {
-                    b.HasOne("MediaOrganizer.Domain.Entities.Etiqueta", "Etiqueta")
-                        .WithMany("ItemEtiquetas")
-                        .HasForeignKey("EtiquetaId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("MediaOrganizer.Domain.Entities.MediaItem", "Item")
-                        .WithMany("ItemEtiquetas")
-                        .HasForeignKey("ItemId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Etiqueta");
-
-                    b.Navigation("Item");
-                });
-
-            modelBuilder.Entity("MediaOrganizer.Domain.Entities.ItemValorCampo", b =>
-                {
-                    b.HasOne("MediaOrganizer.Domain.Entities.CampoCategoria", "Campo")
+                    b.HasOne("MediaOrganizer.Domain.Entities.CategoryField", "Field")
                         .WithMany()
-                        .HasForeignKey("CampoId")
+                        .HasForeignKey("FieldId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -296,34 +277,53 @@ namespace MediaOrganizer.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("Campo");
+                    b.Navigation("Field");
 
                     b.Navigation("Item");
+                });
+
+            modelBuilder.Entity("MediaOrganizer.Domain.Entities.ItemTag", b =>
+                {
+                    b.HasOne("MediaOrganizer.Domain.Entities.MediaItem", "Item")
+                        .WithMany("ItemTags")
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MediaOrganizer.Domain.Entities.Tag", "Tag")
+                        .WithMany("ItemTags")
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+
+                    b.Navigation("Tag");
                 });
 
             modelBuilder.Entity("MediaOrganizer.Domain.Entities.MediaItem", b =>
                 {
-                    b.HasOne("MediaOrganizer.Domain.Entities.Categoria", "Categoria")
+                    b.HasOne("MediaOrganizer.Domain.Entities.Category", "Category")
                         .WithMany("Items")
-                        .HasForeignKey("CategoriaId")
+                        .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.Navigation("Categoria");
+                    b.Navigation("Category");
                 });
 
-            modelBuilder.Entity("MediaOrganizer.Domain.Entities.Categoria", b =>
+            modelBuilder.Entity("MediaOrganizer.Domain.Entities.Category", b =>
                 {
                     b.Navigation("Items");
                 });
 
-            modelBuilder.Entity("MediaOrganizer.Domain.Entities.Etiqueta", b =>
-                {
-                    b.Navigation("ItemEtiquetas");
-                });
-
             modelBuilder.Entity("MediaOrganizer.Domain.Entities.MediaItem", b =>
                 {
-                    b.Navigation("ItemEtiquetas");
+                    b.Navigation("ItemTags");
+                });
+
+            modelBuilder.Entity("MediaOrganizer.Domain.Entities.Tag", b =>
+                {
+                    b.Navigation("ItemTags");
                 });
 #pragma warning restore 612, 618
         }

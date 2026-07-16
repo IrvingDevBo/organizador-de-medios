@@ -10,6 +10,6 @@ import { useAuth } from './AuthContext';
  * (La seguridad real está en el backend con [Authorize]; esto es UX.)
  */
 export function ProtectedRoute() {
-  const { estaAutenticado } = useAuth();
-  return estaAutenticado ? <Outlet /> : <Navigate to="/login" replace />;
+  const { isAuthenticated } = useAuth();
+  return isAuthenticated ? <Outlet /> : <Navigate to="/login" replace />;
 }

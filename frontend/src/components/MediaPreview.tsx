@@ -14,7 +14,7 @@ import type { MediaItem } from '../types';
 export function MediaPreview({ item }: { item: MediaItem }) {
   const [zoom, setZoom] = useState(false);
 
-  if (item.estado === 'faltante') {
+  if (item.status === 'missing') {
     return (
       <Center h={300}>
         <Stack align="center" gap="xs">
@@ -25,7 +25,7 @@ export function MediaPreview({ item }: { item: MediaItem }) {
     );
   }
 
-  switch (item.tipo) {
+  switch (item.type) {
     case 'video':
       return (
         <video
@@ -38,11 +38,11 @@ export function MediaPreview({ item }: { item: MediaItem }) {
         </video>
       );
 
-    case 'imagen':
+    case 'image':
       return (
         <Image
           src={mediaUrl(item.id)}
-          alt={item.nombre}
+          alt={item.name}
           fit={zoom ? 'cover' : 'contain'}
           mah={zoom ? undefined : '60vh'}
           onClick={() => setZoom(!zoom)}
@@ -69,7 +69,7 @@ export function MediaPreview({ item }: { item: MediaItem }) {
         <Center mih={280}>
           <Stack align="center" gap="xs">
             <Text fz={48}>📄</Text>
-            <Text fw={600}>{item.nombre}</Text>
+            <Text fw={600}>{item.name}</Text>
             <Text c="dimmed" ta="center">
               Formato {item.extension ?? 'desconocido'} no previsualizable. Igual puedes clasificarlo o
               eliminarlo.

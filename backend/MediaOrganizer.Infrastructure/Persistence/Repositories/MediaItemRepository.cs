@@ -111,8 +111,8 @@ public class MediaItemRepository : Repository<MediaItem>, IMediaItemRepository
             .Include(i => i.ItemTags).ThenInclude(ie => ie.Tag)
             .FirstOrDefaultAsync(i => i.Id == id);
 
-    public async Task<MediaItem?> GetByPathAsync(string ruta) =>
-        await Context.Items.FirstOrDefaultAsync(i => i.CurrentPath == ruta);
+    public async Task<MediaItem?> GetByPathAsync(string path) =>
+        await Context.Items.FirstOrDefaultAsync(i => i.CurrentPath == path);
 
     public async Task<bool> LinkExistsAsync(string url) =>
         await Context.Items.AnyAsync(i =>

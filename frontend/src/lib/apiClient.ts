@@ -67,7 +67,7 @@ export function mediaUrl(itemId: number): string {
 }
 
 /** Extrae el mensaje de error que envía nuestro middleware ({ error: "..." }). */
-export function mensajeDeError(err: unknown): string {
+export function errorMessage(err: unknown): string {
   if (axios.isAxiosError(err)) {
     const data = err.response?.data as { error?: string; errors?: Record<string, string[]> } | undefined;
     if (data?.error) return data.error;

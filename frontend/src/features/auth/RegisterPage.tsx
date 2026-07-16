@@ -2,8 +2,8 @@ import { Alert, Anchor, Badge, Button, Center, Paper, PasswordInput, Stack, Text
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { mensajeDeError } from '../../lib/apiClient';
-import { listarEspacios } from '../../lib/espaciosApi';
+import { errorMessage } from '../../lib/apiClient';
+import { listWorkspaces } from '../../lib/workspacesApi';
 import { useAuth } from './AuthContext';
 
 export function RegisterPage() {
@@ -11,30 +11,30 @@ export function RegisterPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmar, setConfirmar] = useState('');
+  const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
-  const [cargando, setCargando] = useState(false);
+  const [loading, setLoading] = useState(false);
   // v1.5: mostrar EN QUÉ espacio se registra el usuario (cada espacio tiene el suyo)
-  const [espacio, setEspacio] = useState('');
+  const [workspace, setWorkspace] = useState('');
   useEffect(() => {
-    void listarEspacios().then((e) => setEspacio(e.activo)).catch(() => setEspacio(''));
+    void listWorkspaces().then((e) => setWorkspace(e.active)).catch(() => setWorkspace(''));
   }, []);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
-    if (password !== confirmar) {
+    if (password !== confirm) {
       setError('Las contraseñas no coinciden.');
       return;
     }
-    setCargando(true);
+    setLoading(true);
     try {
       await register(email, password);
       navigate('/');
     } catch (err) {
-      setError(mensajeDeError(err));
+      setError(errorMessage(err));
     } finally {
-      setCargando(false);
+      setLoading(false);
     }
   }
 
@@ -46,7 +46,7 @@ export function RegisterPage() {
             <Stack gap={4} align="center">
               <Title order={3}>📁 Organizador de Medios</Title>
               <Text c="dimmed">Crear cuenta</Text>
-              {espacio && <Badge variant="light">Espacio: {espacio}</Badge>}
+              {workspace && <Badge variant="light">Espacio: {workspace}</Badge>}
             </Stack>
             {error && <Alert color="red" variant="light">{error}</Alert>}
             <TextInput
@@ -66,11 +66,11 @@ export function RegisterPage() {
             />
             <PasswordInput
               label="Confirmar contraseña"
-              value={confirmar}
-              onChange={(e) => setConfirmar(e.currentTarget.value)}
+              value={confirm}
+              onChange={(e) => setConfirm(e.currentTarget.value)}
               required
             />
-            <Button type="submit" loading={cargando} fullWidth>Registrarme</Button>
+            <Button type="submit" loading={loading} fullWidth>Registrarme</Button>
             <Text ta="center" fz="sm" c="dimmed">
               ¿Ya tienes cuenta? <Anchor component={Link} to="/login">Inicia sesión</Anchor>
             </Text>

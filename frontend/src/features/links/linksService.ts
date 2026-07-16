@@ -6,68 +6,69 @@ import type { MediaItem } from '../../types';
  * lista detallada, con el id del elemento cuando ya está clasificado (para
  * el enlace directo a la biblioteca, RF-DUP08).
  */
-export interface LinkOmitido {
+export interface SkippedLink {
   url: string;
-  motivo: 'inbox' | 'pendiente' | 'clasificado';
+  /** "batch" = repetido dentro del mismo lote pegado. */
+  reason: 'inbox' | 'pending' | 'classified' | 'batch';
   itemId: number;
 }
 
-export interface ResultadoIngreso {
-  agregados: number;
-  duplicados: number;
+export interface AddLinksResult {
+  added: number;
+  duplicates: number;
   urls: string[];
-  omitidosSinClasificar: number;
-  omitidosClasificados: number;
-  omitidos: LinkOmitido[];
+  skippedUnclassified: number;
+  skippedClassified: number;
+  skipped: SkippedLink[];
 }
 
-export async function ingresar(texto: string): Promise<ResultadoIngreso> {
-  const { data } = await apiClient.post<ResultadoIngreso>('/links', { texto });
+export async function addLinks(text: string): Promise<AddLinksResult> {
+  const { data } = await apiClient.post<AddLinksResult>('/links', { text });
   return data;
 }
 
 // ─── v1.2: limpieza de duplicados (RF-DUP05/06) ───
 
-export interface DuplicadosPreview {
-  grupos: number;
-  aEliminar: number;
+export interface DuplicatesPreview {
+  groups: number;
+  toRemove: number;
 }
 
-export interface LimpiezaDuplicados {
-  grupos: number;
-  eliminados: number;
-  datosTrasladados: number;
+export interface DuplicatesCleanup {
+  groups: number;
+  removed: number;
+  dataMoved: number;
 }
 
-export async function contarDuplicados(): Promise<DuplicadosPreview> {
-  const { data } = await apiClient.get<DuplicadosPreview>('/links/duplicados');
+export async function countDuplicates(): Promise<DuplicatesPreview> {
+  const { data } = await apiClient.get<DuplicatesPreview>('/links/duplicates');
   return data;
 }
 
-export async function eliminarDuplicados(): Promise<LimpiezaDuplicados> {
-  const { data } = await apiClient.post<LimpiezaDuplicados>('/links/eliminar-duplicados');
+export async function removeDuplicates(): Promise<DuplicatesCleanup> {
+  const { data } = await apiClient.post<DuplicatesCleanup>('/links/remove-duplicates');
   return data;
 }
 
-export async function listarPendientes(): Promise<MediaItem[]> {
-  const { data } = await apiClient.get<MediaItem[]>('/links/pendientes');
+export async function listPending(): Promise<MediaItem[]> {
+  const { data } = await apiClient.get<MediaItem[]>('/links/pending');
   return data;
 }
 
-export async function clasificar(
+export async function classify(
   id: number,
-  categoriaId: number,
-  estrellas: number | null,
-  descripcion: string | null = null // v1.1
+  categoryId: number,
+  stars: number | null,
+  description: string | null = null // v1.1
 ): Promise<MediaItem> {
-  const { data } = await apiClient.post<MediaItem>(`/items/${id}/clasificar`, {
-    categoriaId,
-    estrellas,
-    descripcion,
+  const { data } = await apiClient.post<MediaItem>(`/items/${id}/classify`, {
+    categoryId,
+    stars,
+    description,
   });
   return data;
 }
 
-export async function eliminar(id: number): Promise<void> {
+export async function remove(id: number): Promise<void> {
   await apiClient.delete(`/items/${id}`);
 }

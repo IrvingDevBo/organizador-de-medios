@@ -8,10 +8,10 @@ namespace MediaOrganizer.Application.Services;
 public interface IWorkspacesService
 {
     WorkspacesInfoDto List();
-    Task<WorkspacesInfoDto> CrearYActivateAsync(CreateWorkspaceRequest request);
+    Task<WorkspacesInfoDto> CreateAndActivateAsync(CreateWorkspaceRequest request);
     Task<WorkspacesInfoDto> ActivateAsync(ActivateWorkspaceRequest request);
-    WorkspacesInfoDto Rename(string nombre, RenameWorkspaceRequest request);
-    WorkspacesInfoDto Remove(string nombre);
+    WorkspacesInfoDto Rename(string name, RenameWorkspaceRequest request);
+    WorkspacesInfoDto Remove(string name);
 }
 
 /// <summary>
@@ -27,91 +27,91 @@ public interface IWorkspacesService
 /// </summary>
 public class WorkspacesService : IWorkspacesService
 {
-    private readonly IWorkspaceRegistry _registro;
-    private readonly IDbMigrator _migrador;
-    private readonly IDownloadService _descargas;
-    private readonly IDatesUpdateService _fechas;
+    private readonly IWorkspaceRegistry _registry;
+    private readonly IDbMigrator _migrator;
+    private readonly IDownloadService _downloads;
+    private readonly IDatesUpdateService _dates;
     private readonly IServiceScopeFactory _scopeFactory;
 
     public WorkspacesService(
-        IWorkspaceRegistry registro,
-        IDbMigrator migrador,
-        IDownloadService descargas,
-        IDatesUpdateService fechas,
+        IWorkspaceRegistry registry,
+        IDbMigrator migrator,
+        IDownloadService downloads,
+        IDatesUpdateService dates,
         IServiceScopeFactory scopeFactory)
     {
-        _registro = registro;
-        _migrador = migrador;
-        _descargas = descargas;
-        _fechas = fechas;
+        _registry = registry;
+        _migrator = migrator;
+        _downloads = downloads;
+        _dates = dates;
         _scopeFactory = scopeFactory;
     }
 
-    public WorkspacesInfoDto List() => ADto();
+    public WorkspacesInfoDto List() => ToDto();
 
-    public async Task<WorkspacesInfoDto> CrearYActivateAsync(CreateWorkspaceRequest request)
+    public async Task<WorkspacesInfoDto> CreateAndActivateAsync(CreateWorkspaceRequest request)
     {
         VerifyNoOperationsInProgress();
-        var espacio = _registro.Crear(request.Name.Trim());
-        return await ActivateInternalAsync(espacio.Name);
+        var workspace = _registry.Create(request.Name.Trim());
+        return await ActivateInternalAsync(workspace.Name);
     }
 
     public async Task<WorkspacesInfoDto> ActivateAsync(ActivateWorkspaceRequest request)
     {
-        var nombre = request.Name.Trim();
-        if (string.Equals(nombre, _registro.ActiveName, StringComparison.OrdinalIgnoreCase))
-            return ADto(); // ya es el activo: nada que hacer
+        var name = request.Name.Trim();
+        if (string.Equals(name, _registry.ActiveName, StringComparison.OrdinalIgnoreCase))
+            return ToDto(); // ya es el activo: nada que hacer
 
         VerifyNoOperationsInProgress();
-        return await ActivateInternalAsync(nombre);
+        return await ActivateInternalAsync(name);
     }
 
-    public WorkspacesInfoDto Rename(string nombre, RenameWorkspaceRequest request)
+    public WorkspacesInfoDto Rename(string name, RenameWorkspaceRequest request)
     {
-        _registro.Rename(nombre.Trim(), request.NuevoName.Trim());
-        return ADto();
+        _registry.Rename(name.Trim(), request.NewName.Trim());
+        return ToDto();
     }
 
-    public WorkspacesInfoDto Remove(string nombre)
+    public WorkspacesInfoDto Remove(string name)
     {
-        _registro.Remove(nombre.Trim());
-        return ADto();
+        _registry.Remove(name.Trim());
+        return ToDto();
     }
 
-    private async Task<WorkspacesInfoDto> ActivateInternalAsync(string nombre)
+    private async Task<WorkspacesInfoDto> ActivateInternalAsync(string name)
     {
-        _registro.Activate(nombre);
+        _registry.Activate(name);
 
         // Preparar la BD destino como en el arranque: crear/migrar y
         // completar datos derivados. Ambas operaciones son idempotentes.
-        await _migrador.MigrateActiveDbAsync();
+        await _migrator.MigrateActiveDbAsync();
         using (var scope = _scopeFactory.CreateScope())
         {
             var links = scope.ServiceProvider.GetRequiredService<ILinkService>();
             await links.BackfillNormalizedUrlsAsync();
         }
 
-        return ADto();
+        return ToDto();
     }
 
     /// <summary>RF-E08: cambiar de BD con una descarga o lote en curso escribiría en la biblioteca equivocada.</summary>
     private void VerifyNoOperationsInProgress()
     {
-        if (_descargas.Status is { Fase: "descargando" or "guardando" })
+        if (_downloads.Status is { Phase: "downloading" or "saving" })
             throw new ConflictException(
                 "Hay una descarga en curso. Espera a que termine (o cancélala) antes de cambiar de espacio.");
-        if (_fechas.Status is { Fase: "procesando" })
+        if (_dates.Status is { Phase: "processing" })
             throw new ConflictException(
                 "Hay una actualización de fechas en curso. Espera o cancélala antes de cambiar de espacio.");
     }
 
-    private WorkspacesInfoDto ADto()
+    private WorkspacesInfoDto ToDto()
     {
-        var activo = _registro.ActiveName;
+        var active = _registry.ActiveName;
         return new WorkspacesInfoDto(
-            activo,
-            _registro.List()
-                .Select(e => new WorkspaceDto(e.Name, e.File, e.Name == activo))
+            active,
+            _registry.List()
+                .Select(e => new WorkspaceDto(e.Name, e.File, e.Name == active))
                 .ToList());
     }
 }

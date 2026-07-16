@@ -19,15 +19,15 @@ public interface IWorkspaceRegistry
 
     IReadOnlyList<WorkspaceInfo> List();
 
-    void Activate(string nombre);
+    void Activate(string name);
 
     /// <summary>Registra un espacio nuevo (deriva el archivo .db del nombre). No lo activa.</summary>
-    WorkspaceInfo Crear(string nombre);
+    WorkspaceInfo Create(string name);
 
-    void Rename(string nombre, string nuevoName);
+    void Rename(string name, string newName);
 
     /// <summary>Quita el espacio de la lista SIN tocar su .db (RF-E11). No permite quitar el activo.</summary>
-    void Remove(string nombre);
+    void Remove(string name);
 }
 
 public record WorkspaceInfo(string Name, string File);

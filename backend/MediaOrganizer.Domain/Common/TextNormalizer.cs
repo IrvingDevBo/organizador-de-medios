@@ -16,15 +16,15 @@ namespace MediaOrganizer.Domain.Common;
 /// </summary>
 public static class TextNormalizer
 {
-    public static string Normalize(string? texto)
+    public static string Normalize(string? text)
     {
-        if (string.IsNullOrWhiteSpace(texto)) return string.Empty;
+        if (string.IsNullOrWhiteSpace(text)) return string.Empty;
 
         // FormD descompone: "ñ" → "n" + "~", "á" → "a" + "´"
-        var descompuesto = texto.Normalize(NormalizationForm.FormD);
-        var sb = new StringBuilder(descompuesto.Length);
+        var decomposed = text.Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder(decomposed.Length);
 
-        foreach (var c in descompuesto)
+        foreach (var c in decomposed)
         {
             // NonSpacingMark = las marcas diacríticas (acentos, tildes, diéresis)
             if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)

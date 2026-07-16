@@ -17,7 +17,7 @@ namespace MediaOrganizer.Infrastructure.Services;
 ///     mismo yt-dlp.exe de la descarga (tools/).
 ///  2) Open Graph / JSON-LD: para links que no son video, un GET al HTML y se
 ///     leen las meta-tags de fecha. Sin librería nueva (HttpClient + regex).
-/// El resultado se tipifica (Obtenida/WithoutDate/Fallo) para no reintentar a
+/// El resultado se tipifica (Fetched/WithoutDate/Failed) para no reintentar a
 /// ciegas los que definitivamente no tienen fecha (RF-FP07).
 /// </summary>
 public partial class MetadataExtractor : IMetadataExtractor
@@ -27,9 +27,9 @@ public partial class MetadataExtractor : IMetadataExtractor
     // HttpClient estático y reutilizado: crear uno por request agota los
     // sockets del sistema (patrón recomendado por .NET). El User-Agent evita
     // que algunos sitios rechacen la petición.
-    private static readonly HttpClient Http = CrearHttpClient();
+    private static readonly HttpClient Http = CreateHttpClient();
 
-    private static HttpClient CrearHttpClient()
+    private static HttpClient CreateHttpClient()
     {
         var http = new HttpClient();
         http.DefaultRequestHeaders.UserAgent.ParseAdd(
@@ -38,54 +38,54 @@ public partial class MetadataExtractor : IMetadataExtractor
     }
 
     [GeneratedRegex(@"<meta[^>]+property=[""']article:published_time[""'][^>]+content=[""']([^""']+)[""']", RegexOptions.IgnoreCase)]
-    private static partial Regex RegexOgFecha();
+    private static partial Regex OgDateRegex();
 
     [GeneratedRegex(@"<meta[^>]+content=[""']([^""']+)[""'][^>]+property=[""']article:published_time[""']", RegexOptions.IgnoreCase)]
-    private static partial Regex RegexOgFechaInvertida();
+    private static partial Regex OgDateReversedRegex();
 
     [GeneratedRegex(@"""datePublished""\s*:\s*""([^""]+)""", RegexOptions.IgnoreCase)]
-    private static partial Regex RegexJsonLdFecha();
+    private static partial Regex JsonLdDateRegex();
 
     public MetadataExtractor(IOptions<DownloadSettings> settings)
     {
         _settings = settings.Value;
     }
 
-    private string RutaYtDlp => Path.Combine(_settings.ToolsPath, "yt-dlp.exe");
+    private string YtDlpPath => Path.Combine(_settings.ToolsPath, "yt-dlp.exe");
 
     public async Task<MetadataResult> GetDateAsync(string url, CancellationToken ct)
     {
-        var huboFalloTransitorio = false;
+        var hadTransientFailure = false;
 
         // ── Vía 1: yt-dlp metadatos ──
-        if (File.Exists(RutaYtDlp))
+        if (File.Exists(YtDlpPath))
         {
-            var (fecha, fallo) = await IntentarYtDlpAsync(url, ct);
-            if (fecha is not null) return MetadataResult.Ok(fecha.Value, "yt-dlp");
-            huboFalloTransitorio |= fallo;
+            var (date, failed) = await TryYtDlpAsync(url, ct);
+            if (date is not null) return MetadataResult.Ok(date.Value, "yt-dlp");
+            hadTransientFailure |= failed;
         }
 
         // ── Vía 2: Open Graph / JSON-LD ──
         {
-            var (fecha, fallo) = await IntentarOpenGraphAsync(url, ct);
-            if (fecha is not null) return MetadataResult.Ok(fecha.Value, "opengraph");
-            huboFalloTransitorio |= fallo;
+            var (date, failed) = await TryOpenGraphAsync(url, ct);
+            if (date is not null) return MetadataResult.Ok(date.Value, "opengraph");
+            hadTransientFailure |= failed;
         }
 
         // Si ninguna vía dio fecha: distinguir "no hay" de "falló la red"
-        return huboFalloTransitorio ? MetadataResult.Fallo : MetadataResult.WithoutDate;
+        return hadTransientFailure ? MetadataResult.Failed : MetadataResult.WithoutDate;
     }
 
-    /// <summary>Devuelve (fecha, huboFalloTransitorio). fecha null = no encontrada.</summary>
-    private async Task<(DateTime? Fecha, bool Fallo)> IntentarYtDlpAsync(string url, CancellationToken ct)
+    /// <summary>Devuelve (fecha, hubo fallo transitorio). Fecha null = no encontrada.</summary>
+    private async Task<(DateTime? Date, bool Failed)> TryYtDlpAsync(string url, CancellationToken ct)
     {
         try
         {
-            using var proceso = new Process
+            using var process = new Process
             {
                 StartInfo = new ProcessStartInfo
                 {
-                    FileName = Path.GetFullPath(RutaYtDlp),
+                    FileName = Path.GetFullPath(YtDlpPath),
                     Arguments = $"--dump-single-json --skip-download --no-warnings --no-playlist \"{url}\"",
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
@@ -95,25 +95,25 @@ public partial class MetadataExtractor : IMetadataExtractor
                 }
             };
 
-            proceso.Start();
+            process.Start();
 
             // Al cancelar (o timeout), matar el proceso y su árbol para no
             // dejar un yt-dlp huérfano — igual que en el descargador.
-            await using var registro = ct.Register(() =>
+            await using var registration = ct.Register(() =>
             {
-                try { if (!proceso.HasExited) proceso.Kill(entireProcessTree: true); } catch { }
+                try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
             });
 
-            var jsonTask = proceso.StandardOutput.ReadToEndAsync(ct);
-            await proceso.WaitForExitAsync(ct);
+            var jsonTask = process.StandardOutput.ReadToEndAsync(ct);
+            await process.WaitForExitAsync(ct);
             var json = await jsonTask;
 
             // ExitCode != 0 suele ser "no es un video / URL no soportada":
             // no es un fallo transitorio, es "esta vía no aplica".
-            if (proceso.ExitCode != 0 || string.IsNullOrWhiteSpace(json))
+            if (process.ExitCode != 0 || string.IsNullOrWhiteSpace(json))
                 return (null, false);
 
-            return (ParsearFechaYtDlp(json), false);
+            return (ParseYtDlpDate(json), false);
         }
         catch (OperationCanceledException)
         {
@@ -121,12 +121,12 @@ public partial class MetadataExtractor : IMetadataExtractor
         }
         catch
         {
-            return (null, false); // error al lanzar el proceso: seguimos con OG
+            return (null, false); // error al lanzar el process: seguimos con OG
         }
     }
 
     /// <summary>Lee upload_date, timestamp o release_timestamp del JSON de yt-dlp.</summary>
-    private static DateTime? ParsearFechaYtDlp(string json)
+    private static DateTime? ParseYtDlpDate(string json)
     {
         try
         {
@@ -136,40 +136,40 @@ public partial class MetadataExtractor : IMetadataExtractor
             // upload_date: "AAAAMMDD"
             if (root.TryGetProperty("upload_date", out var up) && up.ValueKind == JsonValueKind.String &&
                 DateTime.TryParseExact(up.GetString(), "yyyyMMdd", CultureInfo.InvariantCulture,
-                    DateTimeStyles.None, out var fechaUp))
-                return fechaUp;
+                    DateTimeStyles.None, out var uploadDate))
+                return uploadDate;
 
             // timestamp / release_timestamp: unix (segundos)
-            foreach (var campo in new[] { "timestamp", "release_timestamp" })
+            foreach (var field in new[] { "timestamp", "release_timestamp" })
             {
-                if (root.TryGetProperty(campo, out var ts) && ts.ValueKind == JsonValueKind.Number &&
+                if (root.TryGetProperty(field, out var ts) && ts.ValueKind == JsonValueKind.Number &&
                     ts.TryGetInt64(out var unix))
                     return DateTimeOffset.FromUnixTimeSeconds(unix).UtcDateTime;
             }
         }
-        catch (JsonException) { /* JSON inesperado → sin fecha por esta vía */ }
+        catch (JsonException) { /* JSON inesperado → sin date por esta vía */ }
         return null;
     }
 
-    private async Task<(DateTime? Fecha, bool Fallo)> IntentarOpenGraphAsync(string url, CancellationToken ct)
+    private async Task<(DateTime? Date, bool Failed)> TryOpenGraphAsync(string url, CancellationToken ct)
     {
         try
         {
             using var resp = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
             if (!resp.IsSuccessStatusCode) return (null, false);
 
-            var tipo = resp.Content.Headers.ContentType?.MediaType ?? "";
-            if (!tipo.Contains("html", StringComparison.OrdinalIgnoreCase)) return (null, false);
+            var contentType = resp.Content.Headers.ContentType?.MediaType ?? "";
+            if (!contentType.Contains("html", StringComparison.OrdinalIgnoreCase)) return (null, false);
 
             var html = await resp.Content.ReadAsStringAsync(ct);
 
-            var m = RegexOgFecha().Match(html);
-            if (!m.Success) m = RegexOgFechaInvertida().Match(html);
-            if (!m.Success) m = RegexJsonLdFecha().Match(html);
+            var m = OgDateRegex().Match(html);
+            if (!m.Success) m = OgDateReversedRegex().Match(html);
+            if (!m.Success) m = JsonLdDateRegex().Match(html);
 
             if (m.Success && DateTime.TryParse(m.Groups[1].Value, CultureInfo.InvariantCulture,
-                DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var fecha))
-                return (fecha, false);
+                DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var date))
+                return (date, false);
 
             return (null, false);
         }

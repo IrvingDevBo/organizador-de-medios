@@ -22,28 +22,28 @@ namespace MediaOrganizer.Infrastructure.Services;
 public class JwtTokenGenerator : IJwtTokenGenerator
 {
     private readonly JwtSettings _settings;
-    private readonly IWorkspaceRegistry _espacios;
+    private readonly IWorkspaceRegistry _workspaces;
 
-    public JwtTokenGenerator(IOptions<JwtSettings> options, IWorkspaceRegistry espacios)
+    public JwtTokenGenerator(IOptions<JwtSettings> options, IWorkspaceRegistry workspaces)
     {
         _settings = options.Value;
-        _espacios = espacios;
+        _workspaces = workspaces;
     }
 
-    public (string Token, DateTime ExpiresAt) GenerateToken(User usuario)
+    public (string Token, DateTime ExpiresAt) GenerateToken(User user)
     {
         var claims = new[]
         {
             // "sub" = subject: el identificador del usuario dueño del token
-            new Claim(JwtRegisteredClaimNames.Sub, usuario.Id.ToString()),
-            new Claim(JwtRegisteredClaimNames.Email, usuario.Email),
+            new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+            new Claim(JwtRegisteredClaimNames.Email, user.Email),
             // "jti" = id único del token (útil para trazabilidad)
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
             // v1.5: el token queda ATADO a su espacio. Sin esto, el token del
             // espacio A podría autenticar en B (ambas BDs suelen tener un
             // usuario con id 1) y las sesiones se cruzarían. La validación
             // del claim está en Program.cs (OnTokenValidated).
-            new Claim("espacio", _espacios.ActiveName)
+            new Claim("workspace", _workspaces.ActiveName)
         };
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_settings.Key));

@@ -22,21 +22,21 @@ namespace MediaOrganizer.Infrastructure.Services;
 /// </summary>
 public class JsonWorkspaceRegistry : IWorkspaceRegistry
 {
-    private sealed record Modelo(string Active, List<WorkspaceInfo> Workspaces);
+    private sealed record Model(string Active, List<WorkspaceInfo> Workspaces);
 
     private readonly WorkspacesSettings _settings;
     private readonly object _lock = new();
-    private Modelo _modelo;
+    private Model _model;
 
     public JsonWorkspaceRegistry(IOptions<WorkspacesSettings> settings)
     {
         _settings = settings.Value;
-        _modelo = CargarOSembrar();
+        _model = LoadOrSeed();
     }
 
     public string ActiveName
     {
-        get { lock (_lock) return _modelo.Active; }
+        get { lock (_lock) return _model.Active; }
     }
 
     public string CurrentConnectionString
@@ -45,141 +45,141 @@ public class JsonWorkspaceRegistry : IWorkspaceRegistry
         {
             lock (_lock)
             {
-                var espacio = _modelo.Workspaces.First(e => e.Name == _modelo.Active);
+                var workspace = _model.Workspaces.First(e => e.Name == _model.Active);
                 // Ruta absoluta: las relativas del registro se resuelven
                 // contra la carpeta del propio registro (el content root).
                 var baseDir = Path.GetDirectoryName(_settings.RegistryPath)!;
-                var ruta = Path.IsPathRooted(espacio.File)
-                    ? espacio.File
-                    : Path.GetFullPath(Path.Combine(baseDir, espacio.File));
-                return $"Data Source={ruta}";
+                var path = Path.IsPathRooted(workspace.File)
+                    ? workspace.File
+                    : Path.GetFullPath(Path.Combine(baseDir, workspace.File));
+                return $"Data Source={path}";
             }
         }
     }
 
     public IReadOnlyList<WorkspaceInfo> List()
     {
-        lock (_lock) return _modelo.Workspaces.ToList();
+        lock (_lock) return _model.Workspaces.ToList();
     }
 
-    public void Activate(string nombre)
+    public void Activate(string name)
     {
         lock (_lock)
         {
-            var espacio = Buscar(nombre);
-            _modelo = _modelo with { Active = espacio.Name };
-            Guardar();
+            var workspace = Find(name);
+            _model = _model with { Active = workspace.Name };
+            Save();
         }
     }
 
-    public WorkspaceInfo Crear(string nombre)
+    public WorkspaceInfo Create(string name)
     {
-        if (string.IsNullOrWhiteSpace(nombre) || nombre.Length > 40)
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 40)
             throw new ConflictException("El nombre del espacio es obligatorio (máximo 40 caracteres).");
 
         lock (_lock)
         {
-            if (_modelo.Workspaces.Any(e => string.Equals(e.Name, nombre, StringComparison.OrdinalIgnoreCase)))
-                throw new ConflictException($"Ya existe un espacio llamado \"{nombre}\".");
+            if (_model.Workspaces.Any(e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase)))
+                throw new ConflictException($"Ya existe un espacio llamado \"{name}\".");
 
             // Derivar el archivo del nombre: "Trabajo 2026" → espacios/trabajo-2026.db
-            var slug = new string(nombre.ToLowerInvariant()
+            var slug = new string(name.ToLowerInvariant()
                     .Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray())
                 .Trim('-');
-            if (slug.Length == 0) slug = "espacio";
+            if (slug.Length == 0) slug = "workspace";
 
             var baseDir = Path.GetDirectoryName(_settings.RegistryPath)!;
-            Directory.CreateDirectory(Path.Combine(baseDir, RelativoDbFolder()));
+            Directory.CreateDirectory(Path.Combine(baseDir, RelativeDbFolder()));
 
             // Evitar colisión de archivo si dos nombres generan el mismo slug
-            var archivo = Path.Combine(RelativoDbFolder(), $"{slug}.db");
-            var contador = 2;
-            while (_modelo.Workspaces.Any(e => string.Equals(e.File, archivo, StringComparison.OrdinalIgnoreCase)))
+            var file = Path.Combine(RelativeDbFolder(), $"{slug}.db");
+            var counter = 2;
+            while (_model.Workspaces.Any(e => string.Equals(e.File, file, StringComparison.OrdinalIgnoreCase)))
             {
-                archivo = Path.Combine(RelativoDbFolder(), $"{slug}-{contador}.db");
-                contador++;
+                file = Path.Combine(RelativeDbFolder(), $"{slug}-{counter}.db");
+                counter++;
             }
 
-            var espacio = new WorkspaceInfo(nombre, archivo);
-            _modelo.Workspaces.Add(espacio);
-            Guardar();
-            return espacio;
+            var workspace = new WorkspaceInfo(name, file);
+            _model.Workspaces.Add(workspace);
+            Save();
+            return workspace;
         }
     }
 
-    public void Rename(string nombre, string nuevoName)
+    public void Rename(string name, string newName)
     {
-        if (string.IsNullOrWhiteSpace(nuevoName) || nuevoName.Length > 40)
+        if (string.IsNullOrWhiteSpace(newName) || newName.Length > 40)
             throw new ConflictException("El nombre nuevo es obligatorio (máximo 40 caracteres).");
 
         lock (_lock)
         {
-            var espacio = Buscar(nombre);
-            if (_modelo.Workspaces.Any(e => e != espacio &&
-                string.Equals(e.Name, nuevoName, StringComparison.OrdinalIgnoreCase)))
-                throw new ConflictException($"Ya existe un espacio llamado \"{nuevoName}\".");
+            var workspace = Find(name);
+            if (_model.Workspaces.Any(e => e != workspace &&
+                string.Equals(e.Name, newName, StringComparison.OrdinalIgnoreCase)))
+                throw new ConflictException($"Ya existe un espacio llamado \"{newName}\".");
 
-            var indice = _modelo.Workspaces.IndexOf(espacio);
-            _modelo.Workspaces[indice] = espacio with { Name = nuevoName };
-            if (_modelo.Active == espacio.Name)
-                _modelo = _modelo with { Active = nuevoName };
-            Guardar();
+            var index = _model.Workspaces.IndexOf(workspace);
+            _model.Workspaces[index] = workspace with { Name = newName };
+            if (_model.Active == workspace.Name)
+                _model = _model with { Active = newName };
+            Save();
         }
     }
 
-    public void Remove(string nombre)
+    public void Remove(string name)
     {
         lock (_lock)
         {
-            var espacio = Buscar(nombre);
-            if (espacio.Name == _modelo.Active)
+            var workspace = Find(name);
+            if (workspace.Name == _model.Active)
                 throw new ConflictException(
                     "No puedes quitar el espacio activo: cambia a otro espacio primero.");
 
             // RF-E11: SOLO se quita de la lista; el .db queda intacto en disco
-            _modelo.Workspaces.Remove(espacio);
-            Guardar();
+            _model.Workspaces.Remove(workspace);
+            Save();
         }
     }
 
     // ─────────────────────── privados ───────────────────────
 
-    private WorkspaceInfo Buscar(string nombre) =>
-        _modelo.Workspaces.FirstOrDefault(e =>
-            string.Equals(e.Name, nombre, StringComparison.OrdinalIgnoreCase))
-        ?? throw new NotFoundException($"No existe el espacio \"{nombre}\".");
+    private WorkspaceInfo Find(string name) =>
+        _model.Workspaces.FirstOrDefault(e =>
+            string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase))
+        ?? throw new NotFoundException($"No existe el espacio \"{name}\".");
 
-    private string RelativoDbFolder() =>
+    private string RelativeDbFolder() =>
         Path.IsPathRooted(_settings.DbFolder)
             ? _settings.DbFolder
             : Path.GetFileName(_settings.DbFolder.TrimEnd(Path.DirectorySeparatorChar));
 
-    private Modelo CargarOSembrar()
+    private Model LoadOrSeed()
     {
         if (File.Exists(_settings.RegistryPath))
         {
             var json = File.ReadAllText(_settings.RegistryPath);
-            var modelo = JsonSerializer.Deserialize<Modelo>(json, OpcionesJson);
-            if (modelo is { Workspaces.Count: > 0 } &&
-                modelo.Workspaces.Any(e => e.Name == modelo.Active))
-                return modelo;
+            var model = JsonSerializer.Deserialize<Model>(json, JsonOptions);
+            if (model is { Workspaces.Count: > 0 } &&
+                model.Workspaces.Any(e => e.Name == model.Active))
+                return model;
         }
 
         // RF-E02: sembrar desde appsettings — "Data Source=organizador.db"
-        var archivoSeed = _settings.SeedConnection
+        var seedFile = _settings.SeedConnection
             .Split('=', 2).ElementAtOrDefault(1)?.Trim() ?? "organizador.db";
-        var seed = new Modelo("Personal", [new WorkspaceInfo("Personal", archivoSeed)]);
-        _modelo = seed;
-        Guardar();
+        var seed = new Model("Personal", [new WorkspaceInfo("Personal", seedFile)]);
+        _model = seed;
+        Save();
         return seed;
     }
 
-    private static readonly JsonSerializerOptions OpcionesJson = new()
+    private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
         WriteIndented = true
     };
 
-    private void Guardar() =>
-        File.WriteAllText(_settings.RegistryPath, JsonSerializer.Serialize(_modelo, OpcionesJson));
+    private void Save() =>
+        File.WriteAllText(_settings.RegistryPath, JsonSerializer.Serialize(_model, JsonOptions));
 }

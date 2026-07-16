@@ -6,43 +6,43 @@
  * estos son transversales porque los usan inbox, links y biblioteca.)
  */
 
-export type TipoItem = 'video' | 'imagen' | 'link' | 'archivo';
-export type EstadoItem = 'inbox' | 'pendiente' | 'clasificado' | 'faltante';
+export type ItemType = 'video' | 'image' | 'link' | 'file';
+export type ItemStatus = 'inbox' | 'pending' | 'classified' | 'missing';
 
 export interface MediaItem {
   id: number;
-  tipo: TipoItem;
-  nombre: string;
-  rutaActual: string | null;
+  type: ItemType;
+  name: string;
+  currentPath: string | null;
   url: string | null;
-  categoriaId: number | null;
-  categoriaNombre: string | null;
-  estrellas: number | null;
-  estado: EstadoItem;
-  fechaIngreso: string;
-  fechaClasificacion: string | null;
-  previsualizable: boolean;
+  categoryId: number | null;
+  categoryName: string | null;
+  stars: number | null;
+  status: ItemStatus;
+  addedAt: string;
+  classifiedAt: string | null;
+  previewable: boolean;
   extension: string | null;
   // v1.1 — PRD formato híbrido + link→video
-  descripcion: string | null;
-  etiquetas: string[];
-  urlOrigen: string | null;
+  description: string | null;
+  tags: string[];
+  sourceUrl: string | null;
   // v1.3 — fecha de publicación original
-  fechaPublicacion: string | null;
-  fechaPublicacionConsultada: boolean;
+  publishedAt: string | null;
+  publishedAtChecked: boolean;
 }
 
 /** v1.1 — etiqueta global con conteo de uso (RF-F07/RF-B08). */
-export interface Etiqueta {
-  nombre: string; // forma normalizada (para búsquedas #nombre)
+export interface Tag {
+  name: string; // forma normalizada (para búsquedas #nombre)
   display: string; // forma que se muestra
-  conteo: number;
+  count: number;
 }
 
-export interface Categoria {
+export interface Category {
   id: number;
-  nombre: string;
-  carpeta: string;
-  cantidadItems: number;
-  icono: string | null; // v1.8: emoji de la categoría (null = 📁 genérico)
+  name: string;
+  folder: string;
+  itemCount: number;
+  icon: string | null; // v1.8: emoji de la categoría (null = 📁 genérico)
 }

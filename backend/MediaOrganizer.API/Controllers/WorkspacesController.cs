@@ -32,7 +32,7 @@ public class WorkspacesController : ControllerBase
     /// <summary>Crea un espacio nuevo (BD automática con migraciones) y lo activa.</summary>
     [HttpPost]
     public async Task<ActionResult<WorkspacesInfoDto>> Create(CreateWorkspaceRequest request) =>
-        Ok(await _service.CrearYActivateAsync(request));
+        Ok(await _service.CreateAndActivateAsync(request));
 
     /// <summary>Activa otro espacio: las siguientes peticiones van a SU base de datos.</summary>
     [HttpPost("activate")]
@@ -40,12 +40,12 @@ public class WorkspacesController : ControllerBase
         Ok(await _service.ActivateAsync(request));
 
     /// <summary>Renombra un espacio (solo el nombre; su .db no se toca).</summary>
-    [HttpPut("{nombre}")]
-    public ActionResult<WorkspacesInfoDto> Rename(string nombre, RenameWorkspaceRequest request) =>
-        Ok(_service.Rename(nombre, request));
+    [HttpPut("{name}")]
+    public ActionResult<WorkspacesInfoDto> Rename(string name, RenameWorkspaceRequest request) =>
+        Ok(_service.Rename(name, request));
 
     /// <summary>Quita un espacio de la lista SIN borrar su .db ni sus carpetas.</summary>
-    [HttpDelete("{nombre}")]
-    public ActionResult<WorkspacesInfoDto> Remove(string nombre) =>
-        Ok(_service.Remove(nombre));
+    [HttpDelete("{name}")]
+    public ActionResult<WorkspacesInfoDto> Remove(string name) =>
+        Ok(_service.Remove(name));
 }

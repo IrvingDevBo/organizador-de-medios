@@ -1,6 +1,6 @@
 using MediaOrganizer.Application.Common;
 using MediaOrganizer.Application.Common.Exceptions;
-using MediaOrganizer.Application.DTOs.Fechas;
+using MediaOrganizer.Application.DTOs.Dates;
 using MediaOrganizer.Application.DTOs.Items;
 using MediaOrganizer.Domain.Entities;
 using MediaOrganizer.Application.Interfaces;
@@ -29,7 +29,7 @@ public interface IMediaItemService
     /// URL como origen y clasifica en una sola operación atómica.
     /// </summary>
     Task<MediaItemDto> ConvertLinkToVideoAsync(
-        int id, Stream archivo, string nombreFile, ClassifyRequest request);
+        int id, Stream stream, string fileName, ClassifyRequest request);
 
     /// <summary>
     /// v1.2 — Igual que la anterior pero desde un archivo YA en disco (el
@@ -37,14 +37,14 @@ public interface IMediaItemService
     /// categoría en lugar de copiarse (PRD descarga directa, RF-D04).
     /// </summary>
     Task<MediaItemDto> ConvertLinkFromLocalFileAsync(
-        int id, string rutaFileLocal, ClassifyRequest request);
+        int id, string localFilePath, ClassifyRequest request);
 
     /// <summary>
     /// v1.3 — Obtiene y guarda la fecha de publicación de un link (RF-FP04).
-    /// Devuelve el item actualizado y el estado ("obtenida"/"sin_fecha"/"fallo").
+    /// Devuelve el item actualizado y el estado ("fetched"/"no_date"/"failed").
     /// El CancellationToken permite que el lote cancele la consulta en curso.
     /// </summary>
-    Task<PublishedDateResultDto> ObtenerPublishedAtAsync(int id, CancellationToken ct = default);
+    Task<PublishedDateResultDto> GetPublishedAtAsync(int id, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -58,20 +58,20 @@ public class MediaItemService : IMediaItemService
 {
     private readonly IUnitOfWork _uow;
     private readonly IFileSystemService _fs;
-    private readonly ITagService _etiquetas;
-    private readonly IMetadataExtractor _metadatos;
+    private readonly ITagService _tags;
+    private readonly IMetadataExtractor _metadata;
     private readonly DownloadSettings _settings;
     private readonly ISettingsService _config; // v1.4: rutas inbox/papelera
 
     public MediaItemService(
-        IUnitOfWork uow, IFileSystemService fs, ITagService etiquetas,
-        IMetadataExtractor metadatos, IOptions<DownloadSettings> settings,
+        IUnitOfWork uow, IFileSystemService fs, ITagService tags,
+        IMetadataExtractor metadata, IOptions<DownloadSettings> settings,
         ISettingsService config)
     {
         _uow = uow;
         _fs = fs;
-        _etiquetas = etiquetas;
-        _metadatos = metadatos;
+        _tags = tags;
+        _metadata = metadata;
         _settings = settings.Value;
         _config = config;
     }
@@ -82,13 +82,13 @@ public class MediaItemService : IMediaItemService
     /// pasar la raíz del inbox). Se llama DESPUÉS de confirmar la BD, para
     /// que un rollback (mover el archivo de vuelta) aún tenga su carpeta.
     /// </summary>
-    private void LimpiarOrigenSiQuedoVacio(string rutaOriginal, Domain.Entities.Settings config)
+    private void CleanSourceFolderIfEmpty(string originalPath, Domain.Entities.Settings config)
     {
-        var carpetaOrigen = Path.GetDirectoryName(rutaOriginal);
-        if (carpetaOrigen is not null &&
-            SettingsService.IsInside(carpetaOrigen, config.InboxPath))
+        var sourceFolder = Path.GetDirectoryName(originalPath);
+        if (sourceFolder is not null &&
+            SettingsService.IsInside(sourceFolder, config.InboxPath))
         {
-            try { _fs.CleanEmptyFolders(carpetaOrigen, config.InboxPath); }
+            try { _fs.CleanEmptyFolders(sourceFolder, config.InboxPath); }
             catch { /* limpieza cosmética: no debe romper la operación principal */ }
         }
     }
@@ -107,21 +107,21 @@ public class MediaItemService : IMediaItemService
         var item = await _uow.Items.GetWithTagsAsync(id)
             ?? throw new NotFoundException("Elemento no encontrado.");
 
-        var categoria = await _uow.Categories.GetByIdAsync(request.CategoryId)
+        var category = await _uow.Categories.GetByIdAsync(request.CategoryId)
             ?? throw new NotFoundException("La categoría seleccionada no existe.");
 
         if (item.Type == ItemType.Link)
         {
             // Los links no se mueven físicamente: su ciclo de vida vive en la BD (PRD 5.3)
-            item.CategoryId = categoria.Id;
+            item.CategoryId = category.Id;
             item.Stars = request.Stars;
-            AplicarDescription(item, request.Description);
-            await _etiquetas.SyncAsync(item); // v1.1: hashtags → etiquetas
+            ApplyDescription(item, request.Description);
+            await _tags.SyncAsync(item); // v1.1: hashtags → etiquetas
             item.Status = ItemStatus.Classified;
             item.ClassifiedAt = DateTime.UtcNow;
             _uow.Items.Update(item);
             await _uow.SaveChangesAsync();
-            item.Category = categoria;
+            item.Category = category;
             return item.ToDto();
         }
 
@@ -136,15 +136,15 @@ public class MediaItemService : IMediaItemService
                 "El archivo ya no existe en el disco; se marcó como faltante.");
         }
 
-        if (!_fs.DirectoryExists(categoria.Folder))
-            _fs.CreateDirectory(categoria.Folder);
+        if (!_fs.DirectoryExists(category.Folder))
+            _fs.CreateDirectory(category.Folder);
 
-        var rutaOriginal = item.CurrentPath;
-        string rutaNueva;
+        var originalPath = item.CurrentPath;
+        string newPath;
         try
         {
             // MoveFile maneja la colisión de nombres con sufijo (2), (3)...
-            rutaNueva = _fs.MoveFile(rutaOriginal, categoria.Folder);
+            newPath = _fs.MoveFile(originalPath, category.Folder);
         }
         catch (IOException ex)
         {
@@ -155,12 +155,12 @@ public class MediaItemService : IMediaItemService
 
         try
         {
-            item.CurrentPath = rutaNueva;
-            item.Name = Path.GetFileName(rutaNueva); // por si se renombró con sufijo
-            item.CategoryId = categoria.Id;
+            item.CurrentPath = newPath;
+            item.Name = Path.GetFileName(newPath); // por si se renombró con sufijo
+            item.CategoryId = category.Id;
             item.Stars = request.Stars;
-            AplicarDescription(item, request.Description);
-            await _etiquetas.SyncAsync(item); // v1.1: hashtags → etiquetas
+            ApplyDescription(item, request.Description);
+            await _tags.SyncAsync(item); // v1.1: hashtags → etiquetas
             item.Status = ItemStatus.Classified;
             item.ClassifiedAt = DateTime.UtcNow;
             _uow.Items.Update(item);
@@ -169,15 +169,15 @@ public class MediaItemService : IMediaItemService
         catch
         {
             // Movimiento atómico (PRD 8.4): si la BD falla, revertir el disco
-            try { _fs.MoveFile(rutaNueva, Path.GetDirectoryName(rutaOriginal)!); }
+            try { _fs.MoveFile(newPath, Path.GetDirectoryName(originalPath)!); }
             catch { /* si la reversión también falla, al menos no perdimos el archivo */ }
             throw;
         }
 
         // v1.4 (RF-REC03): recién ahora (BD confirmada) se limpia el origen
-        LimpiarOrigenSiQuedoVacio(rutaOriginal, await _config.GetRequiredAsync());
+        CleanSourceFolderIfEmpty(originalPath, await _config.GetRequiredAsync());
 
-        item.Category = categoria;
+        item.Category = category;
         return item.ToDto();
     }
 
@@ -220,20 +220,20 @@ public class MediaItemService : IMediaItemService
         var item = await _uow.Items.GetByIdAsync(id)
             ?? throw new NotFoundException("Elemento no encontrado.");
 
-        string? rutaOriginal = null;
+        string? originalPath = null;
         if (item.Type != ItemType.Link && item.CurrentPath is not null &&
             _fs.FileExists(item.CurrentPath))
         {
             var config = await _config.GetRequiredAsync();
-            var carpetaPapelera = _config.ToDeletePathEfectiva(config);
-            if (!_fs.DirectoryExists(carpetaPapelera))
-                _fs.CreateDirectory(carpetaPapelera); // RF-DEL03
+            var toDeleteFolder = _config.EffectiveToDeletePath(config);
+            if (!_fs.DirectoryExists(toDeleteFolder))
+                _fs.CreateDirectory(toDeleteFolder); // RF-DEL03
 
             try
             {
-                rutaOriginal = item.CurrentPath;
+                originalPath = item.CurrentPath;
                 // MoveFile maneja la colisión con sufijo (2) — nunca sobrescribe
-                _fs.MoveFile(item.CurrentPath, carpetaPapelera);
+                _fs.MoveFile(item.CurrentPath, toDeleteFolder);
             }
             catch (IOException ex)
             {
@@ -246,8 +246,8 @@ public class MediaItemService : IMediaItemService
         await _uow.SaveChangesAsync();
 
         // v1.4 (RF-REC03): si venía de una subcarpeta del inbox, limpiarla si quedó vacía
-        if (rutaOriginal is not null)
-            LimpiarOrigenSiQuedoVacio(rutaOriginal, await _config.GetRequiredAsync());
+        if (originalPath is not null)
+            CleanSourceFolderIfEmpty(originalPath, await _config.GetRequiredAsync());
     }
 
     /// <summary>RF-15: abrir la ubicación del archivo en el explorador de Windows.</summary>
@@ -276,10 +276,10 @@ public class MediaItemService : IMediaItemService
     /// Convención para no perder datos al reclasificar (RF-12): null = no
     /// tocar la descripción existente; string vacío = borrarla a propósito.
     /// </summary>
-    private static void AplicarDescription(MediaItem item, string? descripcion)
+    private static void ApplyDescription(MediaItem item, string? description)
     {
-        if (descripcion is null) return;
-        item.Description = string.IsNullOrWhiteSpace(descripcion) ? null : descripcion.Trim();
+        if (description is null) return;
+        item.Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
     }
 
     /// <summary>RF-F06: editar la descripción desde la biblioteca re-sincroniza las etiquetas.</summary>
@@ -290,7 +290,7 @@ public class MediaItemService : IMediaItemService
 
         // Aquí sí: null también borra (el usuario está editando explícitamente este campo)
         item.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
-        await _etiquetas.SyncAsync(item);
+        await _tags.SyncAsync(item);
 
         _uow.Items.Update(item);
         await _uow.SaveChangesAsync();
@@ -308,39 +308,39 @@ public class MediaItemService : IMediaItemService
     /// "el usuario cancela / falla el movimiento" del PRD).
     /// </summary>
     public async Task<MediaItemDto> ConvertLinkToVideoAsync(
-        int id, Stream archivo, string nombreFile, ClassifyRequest request)
+        int id, Stream stream, string fileName, ClassifyRequest request)
     {
-        var (item, categoria) = await ValidarConversionAsync(id, nombreFile, request);
+        var (item, category) = await ValidateConversionAsync(id, fileName, request);
 
-        if (!_fs.DirectoryExists(categoria.Folder))
-            _fs.CreateDirectory(categoria.Folder);
+        if (!_fs.DirectoryExists(category.Folder))
+            _fs.CreateDirectory(category.Folder);
 
         // 1º disco: escribir el stream subido con regla de colisión (nunca sobrescribir)
-        var rutaFinal = await _fs.SaveStreamAsync(archivo, categoria.Folder, nombreFile);
-        return await FinalizarConversionAsync(item, categoria, rutaFinal, request);
+        var finalPath = await _fs.SaveStreamAsync(stream, category.Folder, fileName);
+        return await FinishConversionAsync(item, category, finalPath, request);
     }
 
     /// <summary>v1.2 — Conversión desde el archivo que yt-dlp descargó al área temporal.</summary>
     public async Task<MediaItemDto> ConvertLinkFromLocalFileAsync(
-        int id, string rutaFileLocal, ClassifyRequest request)
+        int id, string localFilePath, ClassifyRequest request)
     {
-        var (item, categoria) = await ValidarConversionAsync(
-            id, Path.GetFileName(rutaFileLocal), request);
+        var (item, category) = await ValidateConversionAsync(
+            id, Path.GetFileName(localFilePath), request);
 
-        if (!_fs.FileExists(rutaFileLocal))
+        if (!_fs.FileExists(localFilePath))
             throw new ConflictException("El archivo descargado ya no existe en el área temporal.");
 
-        if (!_fs.DirectoryExists(categoria.Folder))
-            _fs.CreateDirectory(categoria.Folder);
+        if (!_fs.DirectoryExists(category.Folder))
+            _fs.CreateDirectory(category.Folder);
 
         // 1º disco: MOVER (no copiar) el archivo temporal a la carpeta destino
-        var rutaFinal = _fs.MoveFile(rutaFileLocal, categoria.Folder);
-        return await FinalizarConversionAsync(item, categoria, rutaFinal, request);
+        var finalPath = _fs.MoveFile(localFilePath, category.Folder);
+        return await FinishConversionAsync(item, category, finalPath, request);
     }
 
     /// <summary>Validaciones comunes de la conversión link→video (ambas vías).</summary>
-    private async Task<(MediaItem Item, Category Category)> ValidarConversionAsync(
-        int id, string nombreFile, ClassifyRequest request)
+    private async Task<(MediaItem Item, Category Category)> ValidateConversionAsync(
+        int id, string fileName, ClassifyRequest request)
     {
         var item = await _uow.Items.GetWithTagsAsync(id)
             ?? throw new NotFoundException("Elemento no encontrado.");
@@ -348,17 +348,17 @@ public class MediaItemService : IMediaItemService
         if (item.Type != ItemType.Link)
             throw new ConflictException("Solo un link puede convertirse en video.");
 
-        var categoria = await _uow.Categories.GetByIdAsync(request.CategoryId)
+        var category = await _uow.Categories.GetByIdAsync(request.CategoryId)
             ?? throw new NotFoundException("La categoría seleccionada no existe.");
 
         // v1 del PRD: solo video como adjunto. Un formato de video no
         // soportado se acepta igual (queda "no previsualizable", caso borde
         // del PRD); una imagen se rechaza (no-objetivo explícito).
-        if (SupportedFormats.ResolveType(nombreFile) == ItemType.Image)
+        if (SupportedFormats.ResolveType(fileName) == ItemType.Image)
             throw new ConflictException(
                 "En esta versión solo se puede adjuntar un VIDEO a un link (las imágenes quedan para una versión futura).");
 
-        return (item, categoria);
+        return (item, category);
     }
 
     /// <summary>
@@ -366,20 +366,20 @@ public class MediaItemService : IMediaItemService
     /// el archivo YA está en su destino; aquí va el 2º paso (BD) con
     /// reversión del disco si la BD falla — "ningún cambio parcial".
     /// </summary>
-    private async Task<MediaItemDto> FinalizarConversionAsync(
-        MediaItem item, Category categoria, string rutaFinal, ClassifyRequest request)
+    private async Task<MediaItemDto> FinishConversionAsync(
+        MediaItem item, Category category, string finalPath, ClassifyRequest request)
     {
         try
         {
-            item.Type = SupportedFormats.ResolveType(rutaFinal); // video (o archivo si formato raro)
+            item.Type = SupportedFormats.ResolveType(finalPath); // video (o archivo si formato raro)
             item.SourceUrl = item.Url;                  // trazabilidad (RF-L07)
             item.Url = null;                            // convención: la URL vive solo en SourceUrl
-            item.Name = Path.GetFileName(rutaFinal);  // por si hubo sufijo (2)
-            item.CurrentPath = rutaFinal;
-            item.CategoryId = categoria.Id;
+            item.Name = Path.GetFileName(finalPath);  // por si hubo sufijo (2)
+            item.CurrentPath = finalPath;
+            item.CategoryId = category.Id;
             item.Stars = request.Stars;
-            AplicarDescription(item, request.Description);
-            await _etiquetas.SyncAsync(item);
+            ApplyDescription(item, request.Description);
+            await _tags.SyncAsync(item);
             item.Status = ItemStatus.Classified;
             item.ClassifiedAt = DateTime.UtcNow;
 
@@ -389,11 +389,11 @@ public class MediaItemService : IMediaItemService
         catch
         {
             // Revertir la copia escrita; el link queda como estaba (PRD: "ningún cambio parcial")
-            try { _fs.DeleteFileDirect(rutaFinal); } catch { /* no perder la excepción original */ }
+            try { _fs.DeleteFileDirect(finalPath); } catch { /* no perder la excepción original */ }
             throw;
         }
 
-        item.Category = categoria;
+        item.Category = category;
         return item.ToDto();
     }
 
@@ -405,7 +405,7 @@ public class MediaItemService : IMediaItemService
     /// solo si hubo respuesta definitiva (fecha o confirmación de que no hay);
     /// un fallo de red no marca, para poder reintentar (RF-FP07).
     /// </summary>
-    public async Task<PublishedDateResultDto> ObtenerPublishedAtAsync(int id, CancellationToken ct = default)
+    public async Task<PublishedDateResultDto> GetPublishedAtAsync(int id, CancellationToken ct = default)
     {
         var item = await _uow.Items.GetWithTagsAsync(id)
             ?? throw new NotFoundException("Elemento no encontrado.");
@@ -418,32 +418,32 @@ public class MediaItemService : IMediaItemService
         // sitio colgado no bloquea, y el lote puede cancelar la consulta en curso.
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(_settings.MetadataTimeoutSeconds));
-        var resultado = await _metadatos.GetDateAsync(url, cts.Token);
+        var result = await _metadata.GetDateAsync(url, cts.Token);
 
-        var estado = resultado.Status switch
+        var status = result.Status switch
         {
-            MetadataStatus.Obtenida => "obtenida",
-            MetadataStatus.WithoutDate => "sin_fecha",
-            _ => "fallo"
+            MetadataStatus.Fetched => "fetched",
+            MetadataStatus.WithoutDate => "no_date",
+            _ => "failed"
         };
 
-        if (resultado.Status == MetadataStatus.Obtenida)
+        if (result.Status == MetadataStatus.Fetched)
         {
-            item.PublishedAt = resultado.Fecha;
+            item.PublishedAt = result.Date;
             item.PublishedAtChecked = true;
         }
-        else if (resultado.Status == MetadataStatus.WithoutDate)
+        else if (result.Status == MetadataStatus.WithoutDate)
         {
             item.PublishedAtChecked = true; // no reintentar en el lote
         }
         // Fallo: no se toca nada → reintentable
 
-        if (resultado.Status != MetadataStatus.Fallo)
+        if (result.Status != MetadataStatus.Failed)
         {
             _uow.Items.Update(item);
             await _uow.SaveChangesAsync();
         }
 
-        return new PublishedDateResultDto(item.ToDto(), estado);
+        return new PublishedDateResultDto(item.ToDto(), status);
     }
 }

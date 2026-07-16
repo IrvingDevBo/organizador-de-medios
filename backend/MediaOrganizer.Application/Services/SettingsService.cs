@@ -16,9 +16,9 @@ public interface ISettingsService
 
     /// <summary>
     /// v1.4: ruta EFECTIVA de la carpeta "Para eliminar" (la configurada o el
-    /// default {organizado}\_Para eliminar). Un solo lugar calcula el default.
+    /// default {organized}\_Para eliminar). Un solo lugar calcula el default.
     /// </summary>
-    string ToDeletePathEfectiva(Settings config);
+    string EffectiveToDeletePath(Settings config);
 }
 
 /// <summary>
@@ -29,25 +29,25 @@ public interface ISettingsService
 /// </summary>
 public class SettingsService : ISettingsService
 {
-    private const string FolderParaEliminarDefault = "_Para eliminar";
+    private const string DefaultToDeleteFolder = "_Para eliminar";
 
     /// <summary>v1.5 (RF-E09): nombre del archivo-marcador que declara qué espacio usa una carpeta.</summary>
     public const string MarkerFile = ".organizador-espacio";
 
     private readonly IUnitOfWork _uow;
     private readonly IFileSystemService _fs;
-    private readonly IWorkspaceRegistry _espacios;
+    private readonly IWorkspaceRegistry _workspaces;
 
-    public SettingsService(IUnitOfWork uow, IFileSystemService fs, IWorkspaceRegistry espacios)
+    public SettingsService(IUnitOfWork uow, IFileSystemService fs, IWorkspaceRegistry workspaces)
     {
         _uow = uow;
         _fs = fs;
-        _espacios = espacios;
+        _workspaces = workspaces;
     }
 
-    public string ToDeletePathEfectiva(Settings config) =>
+    public string EffectiveToDeletePath(Settings config) =>
         string.IsNullOrWhiteSpace(config.ToDeletePath)
-            ? Path.Combine(config.OrganizedPath, FolderParaEliminarDefault)
+            ? Path.Combine(config.OrganizedPath, DefaultToDeleteFolder)
             : config.ToDeletePath;
 
     public async Task<SettingsDto> GetAsync()
@@ -56,20 +56,20 @@ public class SettingsService : ISettingsService
         return config is null
             ? new SettingsDto(string.Empty, string.Empty, false, string.Empty)
             : new SettingsDto(config.InboxPath, config.OrganizedPath, true,
-                ToDeletePathEfectiva(config));
+                EffectiveToDeletePath(config));
     }
 
     public async Task<SettingsDto> SaveAsync(SaveSettingsRequest request)
     {
         var inbox = Path.GetFullPath(request.InboxPath.Trim());
-        var organizado = Path.GetFullPath(request.OrganizedPath.Trim());
-        var paraEliminar = string.IsNullOrWhiteSpace(request.ToDeletePath)
+        var organized = Path.GetFullPath(request.OrganizedPath.Trim());
+        var toDelete = string.IsNullOrWhiteSpace(request.ToDeletePath)
             ? null
             : Path.GetFullPath(request.ToDeletePath.Trim());
 
         // v1.4 (RF-REC05): con escaneo recursivo, el organizado dentro del
         // inbox haría que la app re-escanee lo ya clasificado. Se bloquea.
-        if (IsInside(organizado, inbox))
+        if (IsInside(organized, inbox))
             throw new ConflictException(
                 "La carpeta organizada no puede estar dentro del inbox: el escaneo recursivo la volvería a leer.");
 
@@ -78,16 +78,16 @@ public class SettingsService : ISettingsService
         // el usuario puede continuar reenviando con la confirmación puesta.
         if (!request.ConfirmFoldersFromOtherWorkspace)
         {
-            foreach (var (ruta, tipo) in new[] { (inbox, "inbox"), (organizado, "organizada") })
+            foreach (var (path, kind) in new[] { (inbox, "inbox"), (organized, "organizada") })
             {
-                var dueno = _fs.ReadTextIfExists(Path.Combine(ruta, MarkerFile));
-                if (dueno is not null && !string.Equals(dueno, _espacios.ActiveName, StringComparison.OrdinalIgnoreCase))
+                var owner = _fs.ReadTextIfExists(Path.Combine(path, MarkerFile));
+                if (owner is not null && !string.Equals(owner, _workspaces.ActiveName, StringComparison.OrdinalIgnoreCase))
                 {
                     throw new ConflictException(
-                        $"La carpeta {tipo} \"{ruta}\" ya la está usando el espacio \"{dueno}\". " +
+                        $"La carpeta {kind} \"{path}\" ya la está usando el espacio \"{owner}\". " +
                         $"Si ambos espacios comparten carpetas, uno moverá archivos que el otro cree tener. " +
-                        $"Sugerencia: crea una carpeta propia para \"{_espacios.ActiveName}\" " +
-                        $"(por ejemplo {ruta}-{_espacios.ActiveName}). " +
+                        $"Sugerencia: crea una carpeta propia para \"{_workspaces.ActiveName}\" " +
+                        $"(por ejemplo {path}-{_workspaces.ActiveName}). " +
                         $"Puedes continuar de todos modos confirmándolo en la pantalla de Configuración.");
                 }
             }
@@ -95,19 +95,19 @@ public class SettingsService : ISettingsService
 
         // Crear las carpetas si no existen: primer arranque sin fricción
         if (!_fs.DirectoryExists(inbox)) _fs.CreateDirectory(inbox);
-        if (!_fs.DirectoryExists(organizado)) _fs.CreateDirectory(organizado);
+        if (!_fs.DirectoryExists(organized)) _fs.CreateDirectory(organized);
 
         var config = await _uow.Settings.GetAsync();
         if (config is null)
         {
-            config = new Settings { InboxPath = inbox, OrganizedPath = organizado, ToDeletePath = paraEliminar };
+            config = new Settings { InboxPath = inbox, OrganizedPath = organized, ToDeletePath = toDelete };
             await _uow.Settings.AddAsync(config);
         }
         else
         {
             config.InboxPath = inbox;
-            config.OrganizedPath = organizado;
-            config.ToDeletePath = paraEliminar;
+            config.OrganizedPath = organized;
+            config.ToDeletePath = toDelete;
             _uow.Settings.Update(config);
         }
 
@@ -115,14 +115,14 @@ public class SettingsService : ISettingsService
 
         // v1.5 (RF-E09): dejar constancia de qué espacio usa estas carpetas.
         // Mejor esfuerzo: si no se puede escribir, no rompe el guardado.
-        foreach (var ruta in new[] { inbox, organizado })
+        foreach (var path in new[] { inbox, organized })
         {
-            try { _fs.WriteText(Path.Combine(ruta, MarkerFile), _espacios.ActiveName); }
+            try { _fs.WriteText(Path.Combine(path, MarkerFile), _workspaces.ActiveName); }
             catch { /* marcador es una salvaguarda, no un requisito duro */ }
         }
 
         return new SettingsDto(config.InboxPath, config.OrganizedPath, true,
-            ToDeletePathEfectiva(config));
+            EffectiveToDeletePath(config));
     }
 
     public async Task<Settings> GetRequiredAsync()
@@ -134,11 +134,11 @@ public class SettingsService : ISettingsService
         return config;
     }
 
-    /// <summary>¿"ruta" es igual a "posiblePadre" o está dentro de él?</summary>
-    internal static bool IsInside(string ruta, string posiblePadre)
+    /// <summary>¿La ruta es igual al posible padre, o está dentro de él?</summary>
+    internal static bool IsInside(string path, string possibleParent)
     {
-        var r = Path.GetFullPath(ruta).TrimEnd(Path.DirectorySeparatorChar);
-        var p = Path.GetFullPath(posiblePadre).TrimEnd(Path.DirectorySeparatorChar);
+        var r = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar);
+        var p = Path.GetFullPath(possibleParent).TrimEnd(Path.DirectorySeparatorChar);
         return string.Equals(r, p, StringComparison.OrdinalIgnoreCase) ||
                r.StartsWith(p + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }

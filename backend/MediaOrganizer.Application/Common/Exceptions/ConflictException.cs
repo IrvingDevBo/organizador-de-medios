@@ -7,5 +7,5 @@ namespace MediaOrganizer.Application.Common.Exceptions;
 /// </summary>
 public class ConflictException : Exception
 {
-    public ConflictException(string mensaje) : base(mensaje) { }
+    public ConflictException(string message) : base(message) { }
 }

@@ -1,9 +1,9 @@
 namespace MediaOrganizer.Application.DTOs.Items;
 
 /// <summary>
-/// DTO de lectura de un item. Nótese que Tipo y Status viajan como string
+/// DTO de lectura de un item. Nótese que Type y Status viajan como string
 /// (más legibles para el frontend que números de enum) y que agregamos
-/// campos calculados que la entidad no tiene: Previsualizable y Extension.
+/// campos calculados que la entidad no tiene: Previewable y Extension.
 /// Esa es exactamente la función de un DTO: modelar la VISTA de los datos.
 ///
 /// v1.1: se agregan Description, Tags (formas display, extraídas de la
@@ -11,7 +11,7 @@ namespace MediaOrganizer.Application.DTOs.Items;
 /// </summary>
 public record MediaItemDto(
     int Id,
-    string Tipo,
+    string Type,
     string Name,
     string? CurrentPath,
     string? Url,
@@ -21,7 +21,7 @@ public record MediaItemDto(
     string Status,
     DateTime AddedAt,
     DateTime? ClassifiedAt,
-    bool Previsualizable,
+    bool Previewable,
     string? Extension,
     string? Description,
     List<string> Tags,

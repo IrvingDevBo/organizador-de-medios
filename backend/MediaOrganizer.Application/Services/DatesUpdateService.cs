@@ -1,6 +1,6 @@
 using MediaOrganizer.Application.Common;
 using MediaOrganizer.Application.Common.Exceptions;
-using MediaOrganizer.Application.DTOs.Fechas;
+using MediaOrganizer.Application.DTOs.Dates;
 using MediaOrganizer.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -31,7 +31,7 @@ public class DatesUpdateService : IDatesUpdateService
     private readonly DownloadSettings _settings;
 
     private readonly object _lock = new();
-    private DatesUpdateStatusDto? _estado;
+    private DatesUpdateStatusDto? _status;
     private CancellationTokenSource? _cts;
 
     public DatesUpdateService(
@@ -43,14 +43,14 @@ public class DatesUpdateService : IDatesUpdateService
 
     public DatesUpdateStatusDto? Status
     {
-        get { lock (_lock) return _estado; }
+        get { lock (_lock) return _status; }
     }
 
     public async Task StartAsync()
     {
         lock (_lock)
         {
-            if (_estado is { Fase: "procesando" })
+            if (_status is { Phase: "processing" })
                 throw new ConflictException("Ya hay una actualización de fechas en curso.");
         }
 
@@ -65,29 +65,29 @@ public class DatesUpdateService : IDatesUpdateService
 
         lock (_lock)
         {
-            _estado = new DatesUpdateStatusDto(
-                "procesando", ids.Count, 0, 0, 0, 0,
+            _status = new DatesUpdateStatusDto(
+                "processing", ids.Count, 0, 0, 0, 0,
                 ids.Count == 0 ? "No hay links pendientes de consultar." : "Procesando…");
         }
 
         if (ids.Count == 0)
         {
-            lock (_lock) _estado = _estado! with { Fase = "completado" };
+            lock (_lock) _status = _status! with { Phase = "completed" };
             return;
         }
 
         _cts = new CancellationTokenSource();
-        _ = Task.Run(() => EjecutarAsync(ids, _cts.Token));
+        _ = Task.Run(() => RunAsync(ids, _cts.Token));
     }
 
     public void Cancel() => _cts?.Cancel();
 
-    private async Task EjecutarAsync(List<int> ids, CancellationToken ct)
+    private async Task RunAsync(List<int> ids, CancellationToken ct)
     {
-        var conFecha = 0;
-        var sinFecha = 0;
-        var fallidos = 0;
-        var procesados = 0;
+        var withDate = 0;
+        var withoutDate = 0;
+        var failed = 0;
+        var processed = 0;
 
         try
         {
@@ -95,13 +95,13 @@ public class DatesUpdateService : IDatesUpdateService
             {
                 ct.ThrowIfCancellationRequested();
 
-                string estado;
+                string status;
                 try
                 {
                     // Scope fresco por link: cada uno es su propia unidad de trabajo
                     using var scope = _scopeFactory.CreateScope();
                     var items = scope.ServiceProvider.GetRequiredService<IMediaItemService>();
-                    estado = (await items.ObtenerPublishedAtAsync(id, ct)).Status;
+                    status = (await items.GetPublishedAtAsync(id, ct)).Status;
                 }
                 catch (OperationCanceledException)
                 {
@@ -109,50 +109,50 @@ public class DatesUpdateService : IDatesUpdateService
                 }
                 catch
                 {
-                    estado = "fallo"; // un link problemático no tumba el lote
+                    status = "failed"; // un link problemático no tumba el lote
                 }
 
                 // Si cancelaron mientras consultábamos este link, salir sin contarlo
                 ct.ThrowIfCancellationRequested();
 
-                switch (estado)
+                switch (status)
                 {
-                    case "obtenida": conFecha++; break;
-                    case "sin_fecha": sinFecha++; break;
-                    default: fallidos++; break;
+                    case "fetched": withDate++; break;
+                    case "no_date": withoutDate++; break;
+                    default: failed++; break;
                 }
-                procesados++;
+                processed++;
                 lock (_lock)
                 {
-                    _estado = _estado! with
+                    _status = _status! with
                     {
-                        Processed = procesados,
-                        WithDate = conFecha,
-                        WithoutDate = sinFecha,
-                        Failed = fallidos,
-                        Message = $"Procesando {procesados} de {ids.Count}…"
+                        Processed = processed,
+                        WithDate = withDate,
+                        WithoutDate = withoutDate,
+                        Failed = failed,
+                        Message = $"Procesando {processed} de {ids.Count}…"
                     };
                 }
 
                 // Throttle entre links (RF-FP06): respiro para la plataforma
-                if (procesados < ids.Count)
+                if (processed < ids.Count)
                     await Task.Delay(_settings.DatesThrottleMs, ct);
             }
 
             lock (_lock)
-                _estado = _estado! with
+                _status = _status! with
                 {
-                    Fase = "completado",
-                    Message = $"Listo: {conFecha} con fecha, {sinFecha} sin fecha, {fallidos} fallidos."
+                    Phase = "completed",
+                    Message = $"Listo: {withDate} con fecha, {withoutDate} sin fecha, {failed} fallidos."
                 };
         }
         catch (OperationCanceledException)
         {
             lock (_lock)
-                _estado = _estado! with
+                _status = _status! with
                 {
-                    Fase = "cancelado",
-                    Message = $"Cancelado tras {procesados} de {ids.Count}."
+                    Phase = "cancelled",
+                    Message = $"Cancelado tras {processed} de {ids.Count}."
                 };
         }
     }

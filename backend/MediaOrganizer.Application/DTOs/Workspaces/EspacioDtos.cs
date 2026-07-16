@@ -9,4 +9,4 @@ public record CreateWorkspaceRequest(string Name);
 
 public record ActivateWorkspaceRequest(string Name);
 
-public record RenameWorkspaceRequest(string NuevoName);
+public record RenameWorkspaceRequest(string NewName);

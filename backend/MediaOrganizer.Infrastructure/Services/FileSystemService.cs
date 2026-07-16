@@ -12,52 +12,52 @@ namespace MediaOrganizer.Infrastructure.Services;
 /// </summary>
 public class FileSystemService : IFileSystemService
 {
-    public bool DirectoryExists(string ruta) => Directory.Exists(ruta);
+    public bool DirectoryExists(string path) => Directory.Exists(path);
 
-    public void CreateDirectory(string ruta) => Directory.CreateDirectory(ruta);
+    public void CreateDirectory(string path) => Directory.CreateDirectory(path);
 
-    public bool FileExists(string ruta) => File.Exists(ruta);
+    public bool FileExists(string path) => File.Exists(path);
 
-    public List<string> ListFiles(string carpeta) =>
+    public List<string> ListFiles(string folder) =>
         // EnumerateFiles es perezoso (lazy): no carga todo en memoria de golpe,
         // importante para inboxes grandes (~2000 archivos, PRD sección 9).
         // v1.4 (RF-REC01): AllDirectories = recorre subcarpetas a cualquier nivel.
-        Directory.EnumerateFiles(carpeta, "*", System.IO.SearchOption.AllDirectories).ToList();
+        Directory.EnumerateFiles(folder, "*", System.IO.SearchOption.AllDirectories).ToList();
 
     /// <summary>
     /// v1.4 (RF-REC03/REC04): borra carpetas vacías subiendo desde "carpeta"
-    /// hacia "raiz" (exclusive). Directory.Delete sin recursive lanza si la
+    /// hacia la raíz (exclusive). Directory.Delete sin recursive lanza si la
     /// carpeta tiene contenido — doble seguro sobre la verificación previa.
     /// </summary>
-    public void CleanEmptyFolders(string carpeta, string raiz)
+    public void CleanEmptyFolders(string folder, string root)
     {
-        var raizFull = Path.GetFullPath(raiz).TrimEnd(Path.DirectorySeparatorChar);
-        var actual = Path.GetFullPath(carpeta).TrimEnd(Path.DirectorySeparatorChar);
+        var rootFull = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar);
+        var current = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar);
 
-        while (!string.Equals(actual, raizFull, StringComparison.OrdinalIgnoreCase) &&
-               actual.StartsWith(raizFull + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) &&
-               Directory.Exists(actual) &&
-               !Directory.EnumerateFileSystemEntries(actual).Any())
+        while (!string.Equals(current, rootFull, StringComparison.OrdinalIgnoreCase) &&
+               current.StartsWith(rootFull + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) &&
+               Directory.Exists(current) &&
+               !Directory.EnumerateFileSystemEntries(current).Any())
         {
-            Directory.Delete(actual, recursive: false);
-            actual = Path.GetDirectoryName(actual)!;
+            Directory.Delete(current, recursive: false);
+            current = Path.GetDirectoryName(current)!;
         }
     }
 
-    public void OpenFolderInExplorer(string ruta) =>
-        Process.Start("explorer.exe", $"\"{ruta}\"");
+    public void OpenFolderInExplorer(string path) =>
+        Process.Start("explorer.exe", $"\"{path}\"");
 
-    public string? ReadTextIfExists(string ruta) =>
-        File.Exists(ruta) ? File.ReadAllText(ruta).Trim() : null;
+    public string? ReadTextIfExists(string path) =>
+        File.Exists(path) ? File.ReadAllText(path).Trim() : null;
 
-    public void WriteText(string ruta, string contenido) =>
-        File.WriteAllText(ruta, contenido);
+    public void WriteText(string path, string content) =>
+        File.WriteAllText(path, content);
 
-    public string MoveFile(string rutaOrigen, string carpetaDestino)
+    public string MoveFile(string sourcePath, string targetFolder)
     {
-        var destino = PathWithoutCollision(carpetaDestino, Path.GetFileName(rutaOrigen));
-        File.Move(rutaOrigen, destino);
-        return destino;
+        var target = PathWithoutCollision(targetFolder, Path.GetFileName(sourcePath));
+        File.Move(sourcePath, target);
+        return target;
     }
 
     /// <summary>
@@ -66,47 +66,47 @@ public class FileSystemService : IFileSystemService
     /// colisión que MoveFile (helper compartido = una sola fuente de
     /// verdad para la regla "nunca sobrescribir").
     /// </summary>
-    public async Task<string> SaveStreamAsync(Stream contenido, string carpetaDestino, string nombreFile)
+    public async Task<string> SaveStreamAsync(Stream content, string targetFolder, string fileName)
     {
-        var destino = PathWithoutCollision(carpetaDestino, Path.GetFileName(nombreFile));
+        var target = PathWithoutCollision(targetFolder, Path.GetFileName(fileName));
 
         // FileStream con useAsync: escritura asíncrona real en disco
-        await using var salida = new FileStream(destino, FileMode.CreateNew, FileAccess.Write,
+        await using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write,
             FileShare.None, bufferSize: 81920, useAsync: true);
-        await contenido.CopyToAsync(salida);
+        await content.CopyToAsync(output);
 
-        return destino;
+        return target;
     }
 
-    public void DeleteFileDirect(string ruta) => File.Delete(ruta);
+    public void DeleteFileDirect(string path) => File.Delete(path);
 
     /// <summary>Colisión de nombres (PRD 8.4): sufijo incremental, NUNCA sobrescribir.</summary>
-    private static string PathWithoutCollision(string carpetaDestino, string nombreFile)
+    private static string PathWithoutCollision(string targetFolder, string fileName)
     {
-        var nombre = Path.GetFileNameWithoutExtension(nombreFile);
-        var extension = Path.GetExtension(nombreFile);
+        var name = Path.GetFileNameWithoutExtension(fileName);
+        var extension = Path.GetExtension(fileName);
 
-        var destino = Path.Combine(carpetaDestino, nombre + extension);
-        var contador = 2;
-        while (File.Exists(destino))
+        var target = Path.Combine(targetFolder, name + extension);
+        var counter = 2;
+        while (File.Exists(target))
         {
-            destino = Path.Combine(carpetaDestino, $"{nombre} ({contador}){extension}");
-            contador++;
+            target = Path.Combine(targetFolder, $"{name} ({counter}){extension}");
+            counter++;
         }
-        return destino;
+        return target;
     }
 
-    public void RenameDirectorio(string rutaActual, string rutaNueva) =>
-        Directory.Move(rutaActual, rutaNueva);
+    public void RenameDirectory(string currentPath, string newPath) =>
+        Directory.Move(currentPath, newPath);
 
-    public void DeleteEmptyDirectory(string ruta)
+    public void DeleteEmptyDirectory(string path)
     {
         // Directory.Delete sin "recursive" lanza IOException si no está vacía:
         // red de seguridad extra sobre la regla de negocio.
-        Directory.Delete(ruta, recursive: false);
+        Directory.Delete(path, recursive: false);
     }
 
-    public void SendToRecycleBin(string ruta)
+    public void SendToRecycleBin(string path)
     {
         // CONCEPTO/TECNOLOGÍA: Microsoft.VisualBasic.FileIO.FileSystem.
         // QUÉ: API oficial de .NET (viene del mundo VB pero es C# válido)
@@ -115,12 +115,12 @@ public class FileSystemService : IFileSystemService
         // eliminar = papelera del sistema (RF-13 y sección 9, seguridad de
         // datos). Es la única API administrada del framework que lo hace
         // sin P/Invoke manual.
-        FileSystem.DeleteFile(ruta, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+        FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
     }
 
-    public void OpenInExplorer(string ruta)
+    public void OpenInExplorer(string path)
     {
         // /select abre el Explorador con el archivo resaltado (RF-15)
-        Process.Start("explorer.exe", $"/select,\"{ruta}\"");
+        Process.Start("explorer.exe", $"/select,\"{path}\"");
     }
 }

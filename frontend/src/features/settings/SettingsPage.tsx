@@ -1,9 +1,9 @@
 import { Alert, Badge, Button, Card, Group, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { mensajeDeError } from '../../lib/apiClient';
-import * as service from './configuracionService';
-import type { PapeleraInfo } from './configuracionService';
+import { errorMessage } from '../../lib/apiClient';
+import * as service from './settingsService';
+import type { TrashInfo } from './settingsService';
 
 /**
  * RF-01: configurar la carpeta inbox y la raíz organizada desde la UI.
@@ -14,50 +14,50 @@ import type { PapeleraInfo } from './configuracionService';
  * archivos esperan borrado, abrirla en el Explorador (RF-DEL04) y
  * vaciarla hacia la Papelera de Windows (RF-DEL06).
  */
-export function ConfiguracionPage() {
-  const [rutaInbox, setRutaInbox] = useState('');
-  const [rutaOrganizado, setRutaOrganizado] = useState('');
-  const [rutaParaEliminar, setRutaParaEliminar] = useState('');
-  const [rutaEfectiva, setRutaEfectiva] = useState('');
-  const [mensaje, setMensaje] = useState('');
+export function SettingsPage() {
+  const [inboxPath, setInboxPath] = useState('');
+  const [organizedPath, setOrganizedPath] = useState('');
+  const [toDeletePath, setToDeletePath] = useState('');
+  const [effectivePath, setEffectivePath] = useState('');
+  const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [papelera, setPapelera] = useState<PapeleraInfo | null>(null);
+  const [trash, setTrash] = useState<TrashInfo | null>(null);
 
-  async function cargarPapelera() {
+  async function loadTrash() {
     try {
-      setPapelera(await service.papeleraInfo());
+      setTrash(await service.trashInfo());
     } catch {
-      setPapelera(null); // sin configuración aún: la tarjeta no se muestra
+      setTrash(null); // sin configuración aún: la tarjeta no se muestra
     }
   }
 
   useEffect(() => {
-    void service.obtener().then((c) => {
-      setRutaInbox(c.rutaInbox);
-      setRutaOrganizado(c.rutaOrganizado);
-      setRutaEfectiva(c.rutaParaEliminar);
-      if (c.configurado) void cargarPapelera();
+    void service.get().then((c) => {
+      setInboxPath(c.inboxPath);
+      setOrganizedPath(c.organizedPath);
+      setEffectivePath(c.toDeletePath);
+      if (c.configured) void loadTrash();
     });
   }, []);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
-    setMensaje('');
+    setMessage('');
     try {
-      await guardarConfiguracion(false);
+      await saveSettings(false);
     } catch (err) {
-      const msg = mensajeDeError(err);
+      const msg = errorMessage(err);
       // v1.5 (RF-E09): la carpeta pertenece a otro espacio → la app advierte
       // nombrando al dueño y sugiere otra carpeta; el usuario puede
       // continuar de todos modos con confirmación explícita.
       if (msg.includes('ya la está usando el espacio')) {
         if (window.confirm(`${msg}\n\n¿Continuar de todos modos?`)) {
           try {
-            await guardarConfiguracion(true);
+            await saveSettings(true);
             return;
           } catch (err2) {
-            setError(mensajeDeError(err2));
+            setError(errorMessage(err2));
             return;
           }
         }
@@ -66,42 +66,42 @@ export function ConfiguracionPage() {
     }
   }
 
-  async function guardarConfiguracion(confirmar: boolean) {
-    const c = await service.guardar(
-      rutaInbox.trim(),
-      rutaOrganizado.trim(),
-      rutaParaEliminar.trim() || null, // vacío = usar el default
-      confirmar
+  async function saveSettings(confirm: boolean) {
+    const c = await service.save(
+      inboxPath.trim(),
+      organizedPath.trim(),
+      toDeletePath.trim() || null, // vacío = usar el default
+      confirm
     );
-    setRutaInbox(c.rutaInbox);
-    setRutaOrganizado(c.rutaOrganizado);
-    setRutaEfectiva(c.rutaParaEliminar);
-    setMensaje('Configuración guardada. Las carpetas se crearon si no existían.');
-    await cargarPapelera();
+    setInboxPath(c.inboxPath);
+    setOrganizedPath(c.organizedPath);
+    setEffectivePath(c.toDeletePath);
+    setMessage('Configuración guardada. Las carpetas se crearon si no existían.');
+    await loadTrash();
   }
 
-  async function abrirPapelera() {
+  async function openTrash() {
     setError('');
     try {
-      await service.papeleraAbrir();
+      await service.trashOpen();
     } catch (err) {
-      setError(mensajeDeError(err));
+      setError(errorMessage(err));
     }
   }
 
-  async function vaciarPapelera() {
-    if (!papelera) return;
+  async function emptyTrash() {
+    if (!trash) return;
     if (!window.confirm(
-      `¿Enviar los ${papelera.cantidadArchivos} archivo(s) de "Para eliminar" a la Papelera de Windows?\n` +
+      `¿Enviar los ${trash.fileCount} archivo(s) de "Para eliminar" a la Papelera de Windows?\n` +
       'Desde ahí siguen siendo recuperables.'
     )) return;
     setError('');
     try {
-      const r = await service.papeleraVaciar();
-      setMensaje(`Se enviaron ${r.enviados} archivo(s) a la Papelera de Windows.`);
-      await cargarPapelera();
+      const r = await service.trashEmpty();
+      setMessage(`Se enviaron ${r.sent} archivo(s) a la Papelera de Windows.`);
+      await loadTrash();
     } catch (err) {
-      setError(mensajeDeError(err));
+      setError(errorMessage(err));
     }
   }
 
@@ -115,7 +115,7 @@ export function ConfiguracionPage() {
         </Text>
       </div>
 
-      {mensaje && <Alert color="green" variant="light">{mensaje}</Alert>}
+      {message && <Alert color="green" variant="light">{message}</Alert>}
       {error && <Alert color="red" variant="light">{error}</Alert>}
 
       <form onSubmit={onSubmit}>
@@ -124,36 +124,36 @@ export function ConfiguracionPage() {
             label="Carpeta inbox"
             description="Se escanea con TODAS sus subcarpetas (v1.4)"
             placeholder="D:\Medios\Inbox"
-            value={rutaInbox}
-            onChange={(e) => setRutaInbox(e.currentTarget.value)}
+            value={inboxPath}
+            onChange={(e) => setInboxPath(e.currentTarget.value)}
             required
           />
           <TextInput
             label="Carpeta organizada (raíz de categorías)"
             placeholder="D:\Medios\Organizado"
-            value={rutaOrganizado}
-            onChange={(e) => setRutaOrganizado(e.currentTarget.value)}
+            value={organizedPath}
+            onChange={(e) => setOrganizedPath(e.currentTarget.value)}
             required
           />
           <TextInput
             label="Carpeta 'Para eliminar' (opcional)"
-            description={`Vacío = usar el default${rutaEfectiva ? `: ${rutaEfectiva}` : ' (dentro de la organizada)'}`}
+            description={`Vacío = usar el default${effectivePath ? `: ${effectivePath}` : ' (dentro de la organizada)'}`}
             placeholder="Dejar vacío para el default"
-            value={rutaParaEliminar}
-            onChange={(e) => setRutaParaEliminar(e.currentTarget.value)}
+            value={toDeletePath}
+            onChange={(e) => setToDeletePath(e.currentTarget.value)}
           />
           <Button type="submit" style={{ alignSelf: 'flex-start' }}>Guardar</Button>
         </Stack>
       </form>
 
       {/* v1.4: gestión de la carpeta "Para eliminar" */}
-      {papelera && (
+      {trash && (
         <Card withBorder padding="lg">
           <Stack gap="sm">
             <Group>
               <Title order={4}>🗑 Para eliminar</Title>
-              <Badge variant="light" color={papelera.cantidadArchivos > 0 ? 'orange' : 'gray'}>
-                {papelera.cantidadArchivos} archivo(s)
+              <Badge variant="light" color={trash.fileCount > 0 ? 'orange' : 'gray'}>
+                {trash.fileCount} archivo(s)
               </Badge>
             </Group>
             <Text c="dimmed" fz="sm">
@@ -161,16 +161,16 @@ export function ConfiguracionPage() {
               cuándo borrarlos de verdad: hazlo a mano desde el Explorador, o usa "Vaciar" para
               mandarlos a la Papelera de Windows.
             </Text>
-            <Text fz="xs" c="dimmed" style={{ wordBreak: 'break-all' }}>📁 {papelera.ruta}</Text>
+            <Text fz="xs" c="dimmed" style={{ wordBreak: 'break-all' }}>📁 {trash.path}</Text>
             <Group>
-              <Button variant="default" onClick={() => void abrirPapelera()}>
+              <Button variant="default" onClick={() => void openTrash()}>
                 📂 Abrir en el Explorador
               </Button>
               <Button
                 variant="light"
                 color="red"
-                disabled={papelera.cantidadArchivos === 0}
-                onClick={() => void vaciarPapelera()}
+                disabled={trash.fileCount === 0}
+                onClick={() => void emptyTrash()}
               >
                 Vaciar → Papelera de Windows
               </Button>

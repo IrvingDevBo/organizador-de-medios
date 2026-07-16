@@ -5,7 +5,7 @@ using MediaOrganizer.Domain.Interfaces;
 namespace MediaOrganizer.Application.Services;
 
 /// <summary>v1.4 — info de la carpeta "Para eliminar" para la UI.</summary>
-public record TrashInfoDto(string Ruta, int FileCount);
+public record TrashInfoDto(string Path, int FileCount);
 
 public record EmptyTrashDto(int Sent);
 
@@ -39,41 +39,41 @@ public class TrashService : ITrashService
         _fs = fs;
     }
 
-    private async Task<string> RutaAsync()
+    private async Task<string> PathAsync()
     {
         var config = await _config.GetRequiredAsync();
-        return _config.ToDeletePathEfectiva(config);
+        return _config.EffectiveToDeletePath(config);
     }
 
     public async Task<TrashInfoDto> InfoAsync()
     {
-        var ruta = await RutaAsync();
-        var cantidad = _fs.DirectoryExists(ruta) ? _fs.ListFiles(ruta).Count : 0;
-        return new TrashInfoDto(ruta, cantidad);
+        var path = await PathAsync();
+        var count = _fs.DirectoryExists(path) ? _fs.ListFiles(path).Count : 0;
+        return new TrashInfoDto(path, count);
     }
 
     public async Task OpenAsync()
     {
-        var ruta = await RutaAsync();
-        if (!_fs.DirectoryExists(ruta)) _fs.CreateDirectory(ruta);
-        _fs.OpenFolderInExplorer(ruta);
+        var path = await PathAsync();
+        if (!_fs.DirectoryExists(path)) _fs.CreateDirectory(path);
+        _fs.OpenFolderInExplorer(path);
     }
 
     public async Task<EmptyTrashDto> EmptyAsync()
     {
-        var ruta = await RutaAsync();
-        if (!_fs.DirectoryExists(ruta)) return new EmptyTrashDto(0);
+        var path = await PathAsync();
+        if (!_fs.DirectoryExists(path)) return new EmptyTrashDto(0);
 
-        var enviados = 0;
-        foreach (var archivo in _fs.ListFiles(ruta))
+        var sent = 0;
+        foreach (var file in _fs.ListFiles(path))
         {
             try
             {
-                _fs.SendToRecycleBin(archivo); // Papelera de Windows: recuperable
-                enviados++;
+                _fs.SendToRecycleBin(file); // Papelera de Windows: recuperable
+                sent++;
             }
-            catch { /* un archivo bloqueado no impide vaciar el resto */ }
+            catch { /* un file bloqueado no impide vaciar el resto */ }
         }
-        return new EmptyTrashDto(enviados);
+        return new EmptyTrashDto(sent);
     }
 }

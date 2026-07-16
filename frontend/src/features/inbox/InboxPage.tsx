@@ -5,17 +5,17 @@ import {
 import { memo, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { MediaItem } from '../../types';
-import { DescripcionInput } from '../../components/DescripcionInput';
+import { DescriptionInput } from '../../components/DescriptionInput';
 import { MediaPreview } from '../../components/MediaPreview';
 import { StarRating } from '../../components/StarRating';
-import { mensajeDeError } from '../../lib/apiClient';
-import { convertirAVideo } from '../../lib/itemsApi';
-import { useDescargaVideo } from '../../lib/useDescargaVideo';
-import { useCategorias } from '../categorias/useCategorias';
+import { errorMessage } from '../../lib/apiClient';
+import { convertToVideo } from '../../lib/itemsApi';
+import { useVideoDownload } from '../../lib/useVideoDownload';
+import { useCategories } from '../categories/useCategories';
 import * as service from './inboxService';
 import { useInbox } from './useInbox';
 
-const ICONO: Record<string, string> = { link: '🔗', video: '🎬', imagen: '🖼️', archivo: '📄' };
+const ICON: Record<string, string> = { link: '🔗', video: '🎬', image: '🖼️', file: '📄' };
 
 /**
  * Flujo central del PRD (7.1): revisar el inbox elemento por elemento,
@@ -29,146 +29,146 @@ const ICONO: Record<string, string> = { link: '🔗', video: '🎬', imagen: '�
  *    dejan ningún efecto (casos borde del PRD).
  */
 export function InboxPage() {
-  const { items, actual, indice, cargando, recargar, quitarActual, saltar, irA } = useInbox();
-  const { categorias } = useCategorias();
+  const { items, current, index, loading, reload, removeCurrent, skip, goTo } = useInbox();
+  const { categories } = useCategories();
 
-  const [categoriaId, setCategoriaId] = useState<string | null>(null);
-  const [estrellas, setEstrellas] = useState<number | null>(null);
-  const [descripcion, setDescripcion] = useState('');
-  const [videoAdjunto, setVideoAdjunto] = useState<File | null>(null);
+  const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [stars, setStars] = useState<number | null>(null);
+  const [description, setDescription] = useState('');
+  const [attachedVideo, setAttachedVideo] = useState<File | null>(null);
   const [error, setError] = useState('');
-  const [ocupado, setOcupado] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   // v1.8 — preferencias de UI (localStorage, no BD: son de interfaz).
-  const [rapida, setRapida] = useState(() => localStorage.getItem('clasif_rapida') === '1');
-  const [orden, setOrden] = useState<'alfabetico' | 'masusadas'>(
-    () => (localStorage.getItem('clasif_orden') as 'alfabetico' | 'masusadas') || 'alfabetico'
+  const [quick, setQuick] = useState(() => localStorage.getItem('classify_quick') === '1');
+  const [order, setOrder] = useState<'alphabetical' | 'mostused'>(
+    () => (localStorage.getItem('classify_order') as 'alphabetical' | 'mostused') || 'alphabetical'
   );
-  useEffect(() => { localStorage.setItem('clasif_rapida', rapida ? '1' : '0'); }, [rapida]);
-  useEffect(() => { localStorage.setItem('clasif_orden', orden); }, [orden]);
+  useEffect(() => { localStorage.setItem('classify_quick', quick ? '1' : '0'); }, [quick]);
+  useEffect(() => { localStorage.setItem('classify_order', order); }, [order]);
 
   // Orden estable por defecto (alfabético = memoria muscular); "más usadas"
   // usa el conteo que ya trae cada categoría — sin backend nuevo (RF-IC07).
-  const categoriasOrdenadas = useMemo(() => {
-    const copia = [...categorias];
-    copia.sort(orden === 'masusadas'
-      ? (a, b) => b.cantidadItems - a.cantidadItems || a.nombre.localeCompare(b.nombre)
-      : (a, b) => a.nombre.localeCompare(b.nombre));
-    return copia;
-  }, [categorias, orden]);
+  const sortedCategories = useMemo(() => {
+    const copy = [...categories];
+    copy.sort(order === 'mostused'
+      ? (a, b) => b.itemCount - a.itemCount || a.name.localeCompare(b.name)
+      : (a, b) => a.name.localeCompare(b.name));
+    return copy;
+  }, [categories, order]);
 
-  const esVideo = actual?.tipo === 'video';
-  const rapidaActiva = rapida && esVideo; // el modo rápido SOLO aplica a videos (RF-IC05/06)
+  const isVideo = current?.type === 'video';
+  const quickActive = quick && isVideo; // el modo rápido SOLO aplica a videos (RF-IC05/06)
 
   // v1.2 — PRD descarga directa: al terminar con éxito, el elemento ya no
   // es un link del inbox → se quita de la cola y se limpia el formulario.
-  const descarga = useDescargaVideo(() => {
-    quitarActual();
-    resetFormulario();
+  const download = useVideoDownload(() => {
+    removeCurrent();
+    resetForm();
   });
 
   // URL local del video adjunto: el navegador reproduce el archivo elegido
   // directamente desde disco, sin subirlo todavía (RF-L03).
   const videoUrl = useMemo(
-    () => (videoAdjunto ? URL.createObjectURL(videoAdjunto) : null),
-    [videoAdjunto]
+    () => (attachedVideo ? URL.createObjectURL(attachedVideo) : null),
+    [attachedVideo]
   );
   useEffect(() => () => { if (videoUrl) URL.revokeObjectURL(videoUrl); }, [videoUrl]);
 
   // Al cambiar de elemento, el adjunto y el formulario se descartan
   useEffect(() => {
-    setVideoAdjunto(null);
-    setCategoriaId(null);
-    setEstrellas(null);
-    setDescripcion('');
+    setAttachedVideo(null);
+    setCategoryId(null);
+    setStars(null);
+    setDescription('');
     setError('');
-  }, [actual?.id]);
+  }, [current?.id]);
 
-  function resetFormulario() {
-    setCategoriaId(null);
-    setEstrellas(null);
-    setDescripcion('');
-    setVideoAdjunto(null);
+  function resetForm() {
+    setCategoryId(null);
+    setStars(null);
+    setDescription('');
+    setAttachedVideo(null);
     setError('');
   }
 
   // v1.8: catIdParam permite clasificar con una categoría explícita (modo
   // rápido: el clic en el botón manda la categoría); sin él usa la seleccionada.
-  async function clasificar(catIdParam?: number) {
-    if (!actual) return;
-    const catId = catIdParam ?? (categoriaId ? Number(categoriaId) : null);
+  async function classify(catIdParam?: number) {
+    if (!current) return;
+    const catId = catIdParam ?? (categoryId ? Number(categoryId) : null);
     if (!catId) {
       setError('Elige una categoría (es obligatoria).');
       return;
     }
-    setOcupado(true);
+    setBusy(true);
     setError('');
     try {
-      const desc = descripcion.trim() || null;
-      if (actual.tipo === 'link' && videoAdjunto) {
+      const desc = description.trim() || null;
+      if (current.type === 'link' && attachedVideo) {
         // PRD link→video: subir + convertir + clasificar en una sola operación
-        await convertirAVideo(actual.id, videoAdjunto, catId, estrellas, desc);
+        await convertToVideo(current.id, attachedVideo, catId, stars, desc);
       } else {
-        await service.clasificar(actual.id, catId, estrellas, desc);
+        await service.classify(current.id, catId, stars, desc);
       }
-      quitarActual();
-      resetFormulario();
+      removeCurrent();
+      resetForm();
     } catch (err) {
-      setError(mensajeDeError(err));
-      if (String(mensajeDeError(err)).includes('faltante')) await recargar();
+      setError(errorMessage(err));
+      if (String(errorMessage(err)).includes('faltante')) await reload();
     } finally {
-      setOcupado(false);
+      setBusy(false);
     }
   }
 
   // v1.8 — clic en un botón de categoría: en modo rápido (video) clasifica al
   // instante (RF-IC05); en modo normal solo la selecciona hasta pulsar Clasificar.
-  function onClickCategoria(catId: number) {
-    if (rapidaActiva) void clasificar(catId);
-    else setCategoriaId(String(catId));
+  function onClickCategory(catId: number) {
+    if (quickActive) void classify(catId);
+    else setCategoryId(String(catId));
   }
 
-  async function dejarPendiente() {
-    if (!actual) return;
-    setOcupado(true);
+  async function leavePending() {
+    if (!current) return;
+    setBusy(true);
     setError('');
     try {
-      await service.marcarPendiente(actual.id);
-      quitarActual();
-      resetFormulario();
+      await service.markPending(current.id);
+      removeCurrent();
+      resetForm();
     } catch (err) {
-      setError(mensajeDeError(err));
+      setError(errorMessage(err));
     } finally {
-      setOcupado(false);
+      setBusy(false);
     }
   }
 
-  async function eliminar() {
-    if (!actual) return;
+  async function remove() {
+    if (!current) return;
     const msg =
-      actual.tipo === 'link'
-        ? `¿Eliminar el link "${actual.nombre}"?`
-        : `¿Mover "${actual.nombre}" a la carpeta "Para eliminar"?\nPodrás borrarlo definitivamente tú mismo desde Configuración.`;
+      current.type === 'link'
+        ? `¿Eliminar el link "${current.name}"?`
+        : `¿Mover "${current.name}" a la carpeta "Para eliminar"?\nPodrás borrarlo definitivamente tú mismo desde Configuración.`;
     if (!window.confirm(msg)) return;
-    setOcupado(true);
+    setBusy(true);
     setError('');
     try {
-      await service.eliminar(actual.id);
-      quitarActual();
-      resetFormulario();
+      await service.remove(current.id);
+      removeCurrent();
+      resetForm();
     } catch (err) {
-      setError(mensajeDeError(err));
+      setError(errorMessage(err));
     } finally {
-      setOcupado(false);
+      setBusy(false);
     }
   }
 
-  function onElegirVideo(archivo: File | null) {
+  function onSelectVideo(file: File | null) {
     setError('');
-    setVideoAdjunto(archivo);
+    setAttachedVideo(file);
   }
 
-  if (cargando) return <Text>Escaneando inbox…</Text>;
+  if (loading) return <Text>Escaneando inbox…</Text>;
 
   if (items.length === 0) {
     return (
@@ -182,21 +182,21 @@ export function InboxPage() {
               Deja archivos en tu carpeta inbox o agrega <Link to="/links">links</Link>, y vuelve a
               escanear.
             </Text>
-            <Button onClick={() => void recargar()}>Volver a escanear</Button>
+            <Button onClick={() => void reload()}>Volver a escanear</Button>
           </Stack>
         </Center>
       </Stack>
     );
   }
 
-  const esLinkConVideo = actual?.tipo === 'link' && videoAdjunto !== null;
+  const isLinkWithVideo = current?.type === 'link' && attachedVideo !== null;
 
   return (
     <Stack>
       <Group>
         <Title order={2}>Inbox</Title>
-        <Badge size="lg" variant="light">{indice + 1} de {items.length}</Badge>
-        <Button variant="default" size="xs" onClick={() => void recargar()} ml="auto">
+        <Badge size="lg" variant="light">{index + 1} de {items.length}</Badge>
+        <Button variant="default" size="xs" onClick={() => void reload()} ml="auto">
           Reescanear
         </Button>
       </Group>
@@ -205,7 +205,7 @@ export function InboxPage() {
         <Grid.Col span={{ base: 12, md: 8 }}>
           <Card withBorder padding="md">
             <Stack>
-              {esLinkConVideo ? (
+              {isLinkWithVideo ? (
                 // RF-L03: la vista del link se reemplaza por el reproductor
                 // del archivo elegido, para verificar que es el correcto.
                 <>
@@ -218,8 +218,8 @@ export function InboxPage() {
                   <Alert variant="light" color="blue" p="xs">
                     <Text fz="sm">
                       <b>Origen:</b>{' '}
-                      <a href={actual!.url ?? '#'} target="_blank" rel="noopener noreferrer">
-                        {actual!.url}
+                      <a href={current!.url ?? '#'} target="_blank" rel="noopener noreferrer">
+                        {current!.url}
                       </a>
                     </Text>
                     <Text fz="xs" c="dimmed">
@@ -230,11 +230,11 @@ export function InboxPage() {
                   </Alert>
                 </>
               ) : (
-                actual && <MediaPreview key={actual.id} item={actual} />
+                current && <MediaPreview key={current.id} item={current} />
               )}
-              {actual && (
+              {current && (
                 <Text c="dimmed" fz="sm" style={{ wordBreak: 'break-all' }}>
-                  {ICONO[actual.tipo]} {esLinkConVideo ? videoAdjunto!.name : actual.nombre}
+                  {ICON[current.type]} {isLinkWithVideo ? attachedVideo!.name : current.name}
                 </Text>
               )}
 
@@ -248,16 +248,16 @@ export function InboxPage() {
                     {/* RF-IC04/06: toggle solo modificable con un video en pantalla */}
                     <Tooltip
                       label={
-                        esVideo
+                        isVideo
                           ? 'Con un video: tocar una categoría lo clasifica al instante, sin estrellas ni descripción'
                           : 'Solo se puede activar con un video en pantalla'
                       }
                     >
                       <div style={{ width: 'fit-content' }}>
                         <Switch
-                          checked={rapida}
-                          onChange={(e) => setRapida(e.currentTarget.checked)}
-                          disabled={!esVideo}
+                          checked={quick}
+                          onChange={(e) => setQuick(e.currentTarget.checked)}
+                          disabled={!isVideo}
                           label="⚡ Clasificación rápida"
                           size="sm"
                         />
@@ -265,55 +265,55 @@ export function InboxPage() {
                     </Tooltip>
                   </Group>
                   <Group gap="xs" wrap="nowrap">
-                    {categorias.length > 1 && (
+                    {categories.length > 1 && (
                       <SegmentedControl
                         size="xs"
-                        value={orden}
-                        onChange={(v) => setOrden(v as 'alfabetico' | 'masusadas')}
+                        value={order}
+                        onChange={(v) => setOrder(v as 'alphabetical' | 'mostused')}
                         data={[
-                          { value: 'alfabetico', label: 'A-Z' },
-                          { value: 'masusadas', label: 'Más usadas' },
+                          { value: 'alphabetical', label: 'A-Z' },
+                          { value: 'mostused', label: 'Más usadas' },
                         ]}
                       />
                     )}
                     {/* v1.9: en modo rápido, Eliminar también vive junto al
                         video — clasificar o descartar sin viajar al panel */}
-                    {rapidaActiva && (
+                    {quickActive && (
                       <Button
                         size="xs"
                         color="red"
                         variant="light"
-                        onClick={() => void eliminar()}
-                        disabled={ocupado}
+                        onClick={() => void remove()}
+                        disabled={busy}
                       >
                         🗑 Eliminar
                       </Button>
                     )}
                   </Group>
                 </Group>
-                {categorias.length === 0 ? (
+                {categories.length === 0 ? (
                   <Text c="dimmed" fz="sm">
-                    No tienes categorías aún. <Link to="/categorias">Crea una</Link> primero.
+                    No tienes categorías aún. <Link to="/categories">Crea una</Link> primero.
                   </Text>
                 ) : (
                   <Group gap="xs">
-                    {categoriasOrdenadas.map((c) => (
+                    {sortedCategories.map((c) => (
                       <Button
                         key={c.id}
                         size="sm"
-                        variant={categoriaId === String(c.id) ? 'filled' : 'default'}
-                        color={categoriaId === String(c.id) ? 'blue' : 'gray'}
-                        onClick={() => onClickCategoria(c.id)}
-                        disabled={ocupado}
-                        title={c.nombre}
-                        leftSection={<span style={{ fontSize: 16 }}>{c.icono ?? '📁'}</span>}
+                        variant={categoryId === String(c.id) ? 'filled' : 'default'}
+                        color={categoryId === String(c.id) ? 'blue' : 'gray'}
+                        onClick={() => onClickCategory(c.id)}
+                        disabled={busy}
+                        title={c.name}
+                        leftSection={<span style={{ fontSize: 16 }}>{c.icon ?? '📁'}</span>}
                       >
-                        {c.nombre}
+                        {c.name}
                       </Button>
                     ))}
                   </Group>
                 )}
-                {rapidaActiva && (
+                {quickActive && (
                   <Text fz="xs" c="teal" mt={4}>
                     Modo rápido activo: toca una categoría para clasificar al instante, o 🗑 para descartar.
                   </Text>
@@ -335,27 +335,27 @@ export function InboxPage() {
 
               <div>
                 <Text fz="sm" c="dimmed" mb={4}>Estrellas (opcional)</Text>
-                <StarRating valor={estrellas} onChange={setEstrellas} />
+                <StarRating value={stars} onChange={setStars} />
               </div>
 
-              <DescripcionInput value={descripcion} onChange={setDescripcion} />
+              <DescriptionInput value={description} onChange={setDescription} />
 
               {/* v1.2 — PRD descarga directa: progreso/cancelar (RF-D03) */}
-              {descarga.activa && descarga.estado?.itemId === actual?.id && (
+              {download.active && download.status?.itemId === current?.id && (
                 <Group gap="sm">
-                  <Progress value={descarga.estado!.porcentaje} style={{ flex: 1 }} animated />
-                  <Text fz="sm" c="dimmed">{descarga.estado!.mensaje}</Text>
-                  <Button size="xs" variant="default" onClick={() => void descarga.cancelar()}>
+                  <Progress value={download.status!.percent} style={{ flex: 1 }} animated />
+                  <Text fz="sm" c="dimmed">{download.status!.message}</Text>
+                  <Button size="xs" variant="default" onClick={() => void download.cancel()}>
                     Cancelar
                   </Button>
                 </Group>
               )}
 
               {/* v1.2 — RF-D07: fallo con salidas claras; la clasificación queda en pantalla */}
-              {descarga.estado?.fase === 'error' && descarga.estado.itemId === actual?.id && (
-                <Alert color="orange" variant="light" withCloseButton onClose={descarga.limpiarError}>
-                  <Text fz="sm" fw={600}>{descarga.estado.mensaje}</Text>
-                  {descarga.estado.motivo && <Text fz="sm">{descarga.estado.motivo}</Text>}
+              {download.status?.phase === 'error' && download.status.itemId === current?.id && (
+                <Alert color="orange" variant="light" withCloseButton onClose={download.clearError}>
+                  <Text fz="sm" fw={600}>{download.status.message}</Text>
+                  {download.status.reason && <Text fz="sm">{download.status.reason}</Text>}
                   <Text fz="xs" c="dimmed" mt={4}>
                     Puedes reintentar, agregar el video manualmente, o clasificarlo como link.
                   </Text>
@@ -364,20 +364,20 @@ export function InboxPage() {
                     variant="light"
                     mt={6}
                     onClick={() => {
-                      descarga.limpiarError();
-                      void descarga.iniciar(actual!.id, Number(categoriaId), estrellas, descripcion.trim() || null);
+                      download.clearError();
+                      void download.start(current!.id, Number(categoryId), stars, description.trim() || null);
                     }}
                   >
                     🔄 Reintentar
                   </Button>
                 </Alert>
               )}
-              {descarga.errorInicio && <Alert color="red" variant="light">{descarga.errorInicio}</Alert>}
+              {download.startError && <Alert color="red" variant="light">{download.startError}</Alert>}
 
               {/* v1.1 — RF-L01: agregar/quitar video, solo para links */}
-              {actual?.tipo === 'link' && (
-                videoAdjunto ? (
-                  <Button variant="default" onClick={() => onElegirVideo(null)}>
+              {current?.type === 'link' && (
+                attachedVideo ? (
+                  <Button variant="default" onClick={() => onSelectVideo(null)}>
                     ✖ Quitar video (volver al link)
                   </Button>
                 ) : (
@@ -385,9 +385,9 @@ export function InboxPage() {
                     {/* v1.2 — RF-D01: descarga directa, exige categoría y motor */}
                     <Tooltip
                       label={
-                        !descarga.motor?.disponible
-                          ? descarga.motor?.mensaje ?? 'Motor de descarga no disponible.'
-                          : !categoriaId
+                        !download.engine?.available
+                          ? download.engine?.message ?? 'Motor de descarga no disponible.'
+                          : !categoryId
                             ? 'Elige una categoría primero'
                             : 'Descargar el video de la URL y guardarlo clasificado'
                       }
@@ -395,21 +395,21 @@ export function InboxPage() {
                       <Button
                         variant="light"
                         color="teal"
-                        disabled={!categoriaId || !descarga.motor?.disponible || descarga.activa}
+                        disabled={!categoryId || !download.engine?.available || download.active}
                         onClick={() =>
-                          void descarga.iniciar(actual!.id, Number(categoriaId), estrellas, descripcion.trim() || null)
+                          void download.start(current!.id, Number(categoryId), stars, description.trim() || null)
                         }
                       >
                         ⬇ Descargar y guardar
                       </Button>
                     </Tooltip>
-                    <Button variant="light" component="label" disabled={descarga.activa}>
+                    <Button variant="light" component="label" disabled={download.active}>
                       🎬 Agregar video
                       <input
                         type="file"
                         hidden
                         accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
-                        onChange={(e) => onElegirVideo(e.currentTarget.files?.[0] ?? null)}
+                        onChange={(e) => onSelectVideo(e.currentTarget.files?.[0] ?? null)}
                       />
                     </Button>
                   </Group>
@@ -418,26 +418,26 @@ export function InboxPage() {
 
               {/* v1.8: en modo rápido la clasificación se dispara al tocar la
                   categoría, así que el botón grande sería redundante. */}
-              {!rapidaActiva && (
-                <Button size="md" onClick={() => void clasificar()} loading={ocupado} fullWidth>
-                  {esLinkConVideo
+              {!quickActive && (
+                <Button size="md" onClick={() => void classify()} loading={busy} fullWidth>
+                  {isLinkWithVideo
                     ? '✔ Convertir en video y clasificar'
-                    : `✔ Clasificar${actual?.tipo !== 'link' ? ' y mover' : ''}`}
+                    : `✔ Clasificar${current?.type !== 'link' ? ' y mover' : ''}`}
                 </Button>
               )}
 
               <Group grow>
-                <Button variant="default" onClick={saltar} disabled={ocupado}>⏭ Saltar</Button>
-                {actual?.tipo === 'link' && (
-                  <Button variant="default" onClick={() => void dejarPendiente()} disabled={ocupado}>
+                <Button variant="default" onClick={skip} disabled={busy}>⏭ Saltar</Button>
+                {current?.type === 'link' && (
+                  <Button variant="default" onClick={() => void leavePending()} disabled={busy}>
                     🕓 Pendiente
                   </Button>
                 )}
               </Group>
               {/* v1.9: en modo rápido, Eliminar vive junto al video (arriba);
                   aquí solo en modo normal para no duplicarlo. */}
-              {!rapidaActiva && (
-                <Button color="red" variant="light" onClick={() => void eliminar()} disabled={ocupado}>
+              {!quickActive && (
+                <Button color="red" variant="light" onClick={() => void remove()} disabled={busy}>
                   🗑 Eliminar
                 </Button>
               )}
@@ -446,7 +446,7 @@ export function InboxPage() {
         </Grid.Col>
       </Grid>
 
-      <TiraInbox items={items} indice={indice} irA={irA} />
+      <InboxStrip items={items} index={index} goTo={goTo} />
     </Stack>
   );
 }
@@ -462,68 +462,68 @@ export function InboxPage() {
  *
  * Dos arreglos complementarios:
  *  1. React.memo: este componente solo se re-renderiza si cambian sus props
- *     (items/indice/irA). Mientras escribes, ninguna cambia (irA es estable
+ *     (items/index/goTo). Mientras escribes, ninguna cambia (goTo es estable
  *     gracias al useCallback de useInbox) → escribir ya no toca la tira.
  *  2. Ventana: solo se dibujan ~25 botones alrededor del elemento actual
  *     (nadie navega scrolleando 2.000 chips); los extremos "… +N" saltan de
  *     a 25. Menos DOM = página más liviana también al cargar.
  */
-const TAMANO_VENTANA = 12; // items visibles a cada lado del actual
+const WINDOW_SIZE = 12; // items visibles a cada lado del actual
 
-const TiraInbox = memo(function TiraInbox({
+const InboxStrip = memo(function InboxStrip({
   items,
-  indice,
-  irA,
+  index,
+  goTo,
 }: {
   items: MediaItem[];
-  indice: number;
-  irA: (i: number) => void;
+  index: number;
+  goTo: (i: number) => void;
 }) {
-  const desde = Math.max(0, indice - TAMANO_VENTANA);
-  const hasta = Math.min(items.length, indice + TAMANO_VENTANA + 1);
-  const visibles = items.slice(desde, hasta);
+  const from = Math.max(0, index - WINDOW_SIZE);
+  const to = Math.min(items.length, index + WINDOW_SIZE + 1);
+  const visible = items.slice(from, to);
 
   return (
     <ScrollArea type="auto">
       <Group gap="xs" wrap="nowrap" pb="xs">
-        {desde > 0 && (
+        {from > 0 && (
           <Button
             size="xs"
             variant="subtle"
             color="gray"
             style={{ flexShrink: 0 }}
-            onClick={() => irA(Math.max(0, indice - TAMANO_VENTANA * 2))}
+            onClick={() => goTo(Math.max(0, index - WINDOW_SIZE * 2))}
             title="Saltar hacia atrás"
           >
-            … +{desde}
+            … +{from}
           </Button>
         )}
-        {visibles.map((it, i) => {
-          const iReal = desde + i;
+        {visible.map((it, i) => {
+          const realIndex = from + i;
           return (
             <Button
               key={it.id}
               size="xs"
-              variant={iReal === indice ? 'filled' : 'default'}
-              color={iReal === indice ? 'blue' : 'gray'}
-              onClick={() => irA(iReal)}
+              variant={realIndex === index ? 'filled' : 'default'}
+              color={realIndex === index ? 'blue' : 'gray'}
+              onClick={() => goTo(realIndex)}
               style={{ flexShrink: 0, maxWidth: 200 }}
-              title={it.nombre}
+              title={it.name}
             >
-              <Text truncate fz="xs">{ICONO[it.tipo]} {it.nombre}</Text>
+              <Text truncate fz="xs">{ICON[it.type]} {it.name}</Text>
             </Button>
           );
         })}
-        {hasta < items.length && (
+        {to < items.length && (
           <Button
             size="xs"
             variant="subtle"
             color="gray"
             style={{ flexShrink: 0 }}
-            onClick={() => irA(Math.min(items.length - 1, indice + TAMANO_VENTANA * 2))}
+            onClick={() => goTo(Math.min(items.length - 1, index + WINDOW_SIZE * 2))}
             title="Saltar hacia adelante"
           >
-            +{items.length - hasta} …
+            +{items.length - to} …
           </Button>
         )}
       </Group>
