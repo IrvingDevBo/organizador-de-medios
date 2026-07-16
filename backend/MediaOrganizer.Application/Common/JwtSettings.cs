@@ -9,10 +9,10 @@ namespace MediaOrganizer.Application.Common;
 /// </summary>
 public class JwtSettings
 {
-    public const string Seccion = "Jwt";
+    public const string Section = "Jwt";
 
     public string Key { get; set; } = string.Empty;
     public string Issuer { get; set; } = string.Empty;
     public string Audience { get; set; } = string.Empty;
-    public int ExpiracionHoras { get; set; } = 8;
+    public int ExpirationHours { get; set; } = 8;
 }

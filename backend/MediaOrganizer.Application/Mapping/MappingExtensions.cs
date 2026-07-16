@@ -1,5 +1,5 @@
 using MediaOrganizer.Application.Common;
-using MediaOrganizer.Application.DTOs.Categorias;
+using MediaOrganizer.Application.DTOs.Categories;
 using MediaOrganizer.Application.DTOs.Items;
 using MediaOrganizer.Domain.Entities;
 using MediaOrganizer.Domain.Enums;
@@ -19,26 +19,26 @@ public static class MappingExtensions
 {
     public static MediaItemDto ToDto(this MediaItem item) => new(
         item.Id,
-        item.Tipo.ToString().ToLowerInvariant(),
-        item.Nombre,
-        item.RutaActual,
+        item.Type.ToString().ToLowerInvariant(),
+        item.Name,
+        item.CurrentPath,
         item.Url,
-        item.CategoriaId,
-        item.Categoria?.Nombre,
-        item.Estrellas,
-        item.Estado.ToString().ToLowerInvariant(),
-        item.FechaIngreso,
-        item.FechaClasificacion,
-        FormatosSoportados.EsPrevisualizable(item.Tipo),
-        item.Tipo == TipoItem.Link ? null : Path.GetExtension(item.Nombre).ToLowerInvariant(),
+        item.CategoryId,
+        item.Category?.Name,
+        item.Stars,
+        item.Status.ToString().ToLowerInvariant(),
+        item.AddedAt,
+        item.ClassifiedAt,
+        SupportedFormats.IsPreviewable(item.Type),
+        item.Type == ItemType.Link ? null : Path.GetExtension(item.Name).ToLowerInvariant(),
         // v1.1: descripción, etiquetas (si la navegación está cargada) y URL de origen
-        item.Descripcion,
-        item.ItemEtiquetas.Select(ie => ie.Etiqueta.Display).OrderBy(d => d).ToList(),
-        item.UrlOrigen,
+        item.Description,
+        item.ItemTags.Select(ie => ie.Tag.Display).OrderBy(d => d).ToList(),
+        item.SourceUrl,
         // v1.3: fecha de publicación
-        item.FechaPublicacion,
-        item.FechaPublicacionConsultada);
+        item.PublishedAt,
+        item.PublishedAtChecked);
 
-    public static CategoriaDto ToDto(this Categoria categoria, int cantidadItems) =>
-        new(categoria.Id, categoria.Nombre, categoria.Carpeta, cantidadItems, categoria.Icono);
+    public static CategoryDto ToDto(this Category categoria, int cantidadItems) =>
+        new(categoria.Id, categoria.Name, categoria.Folder, cantidadItems, categoria.Icon);
 }

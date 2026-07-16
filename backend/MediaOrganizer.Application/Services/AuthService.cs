@@ -8,7 +8,7 @@ namespace MediaOrganizer.Application.Services;
 
 public interface IAuthService
 {
-    Task<AuthResponse> RegistrarAsync(RegisterRequest request);
+    Task<AuthResponse> RegisterAsync(RegisterRequest request);
     Task<AuthResponse> LoginAsync(LoginRequest request);
 }
 
@@ -38,38 +38,38 @@ public class AuthService : IAuthService
         _jwt = jwt;
     }
 
-    public async Task<AuthResponse> RegistrarAsync(RegisterRequest request)
+    public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
     {
         var email = request.Email.Trim().ToLowerInvariant();
 
-        var existente = await _uow.Usuarios.GetByEmailAsync(email);
+        var existente = await _uow.Users.GetByEmailAsync(email);
         if (existente is not null)
             throw new ConflictException("Ya existe un usuario registrado con ese email.");
 
-        var usuario = new Usuario
+        var usuario = new User
         {
             Email = email,
             PasswordHash = _hasher.Hash(request.Password), // nunca texto plano
-            FechaRegistro = DateTime.UtcNow
+            RegisteredAt = DateTime.UtcNow
         };
 
-        await _uow.Usuarios.AddAsync(usuario);
+        await _uow.Users.AddAsync(usuario);
         await _uow.SaveChangesAsync();
 
-        var (token, expira) = _jwt.GenerarToken(usuario);
+        var (token, expira) = _jwt.GenerateToken(usuario);
         return new AuthResponse(token, usuario.Email, expira);
     }
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request)
     {
-        var usuario = await _uow.Usuarios.GetByEmailAsync(request.Email.Trim().ToLowerInvariant());
+        var usuario = await _uow.Users.GetByEmailAsync(request.Email.Trim().ToLowerInvariant());
 
         // Mensaje genérico a propósito: no revelamos si el email existe
         // (buena práctica de seguridad contra enumeración de usuarios).
-        if (usuario is null || !_hasher.Verificar(request.Password, usuario.PasswordHash))
+        if (usuario is null || !_hasher.Verify(request.Password, usuario.PasswordHash))
             throw new ConflictException("Email o contraseña incorrectos.");
 
-        var (token, expira) = _jwt.GenerarToken(usuario);
+        var (token, expira) = _jwt.GenerateToken(usuario);
         return new AuthResponse(token, usuario.Email, expira);
     }
 }

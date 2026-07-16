@@ -12,5 +12,5 @@ namespace MediaOrganizer.Application.Interfaces;
 /// </summary>
 public interface IJwtTokenGenerator
 {
-    (string Token, DateTime ExpiraEn) GenerarToken(Usuario usuario);
+    (string Token, DateTime ExpiresAt) GenerateToken(User usuario);
 }

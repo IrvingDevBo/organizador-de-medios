@@ -23,52 +23,52 @@ public class ItemsController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<MediaItemDto>> Obtener(int id) =>
-        Ok(await _service.ObtenerAsync(id));
+    public async Task<ActionResult<MediaItemDto>> Get(int id) =>
+        Ok(await _service.GetAsync(id));
 
     /// <summary>Clasifica (o reclasifica) el item: mueve el archivo a la carpeta de la categoría.</summary>
-    [HttpPost("{id:int}/clasificar")]
-    public async Task<ActionResult<MediaItemDto>> Clasificar(int id, ClasificarRequest request) =>
-        Ok(await _service.ClasificarAsync(id, request));
+    [HttpPost("{id:int}/classify")]
+    public async Task<ActionResult<MediaItemDto>> Classify(int id, ClassifyRequest request) =>
+        Ok(await _service.ClassifyAsync(id, request));
 
     /// <summary>Deja un link en la cola de pendientes.</summary>
-    [HttpPost("{id:int}/pendiente")]
-    public async Task<ActionResult<MediaItemDto>> MarcarPendiente(int id) =>
-        Ok(await _service.MarcarPendienteAsync(id));
+    [HttpPost("{id:int}/pending")]
+    public async Task<ActionResult<MediaItemDto>> MarkPending(int id) =>
+        Ok(await _service.MarkPendingAsync(id));
 
     /// <summary>Cambia la calificación (1..5 o null para quitarla).</summary>
-    [HttpPut("{id:int}/estrellas")]
-    public async Task<ActionResult<MediaItemDto>> CambiarEstrellas(int id, EstrellasRequest request) =>
-        Ok(await _service.CambiarEstrellasAsync(id, request));
+    [HttpPut("{id:int}/stars")]
+    public async Task<ActionResult<MediaItemDto>> CambiarStars(int id, StarsRequest request) =>
+        Ok(await _service.ChangeStarsAsync(id, request));
 
     /// <summary>Envía el archivo a la papelera de Windows y borra el registro.</summary>
     [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Eliminar(int id)
+    public async Task<IActionResult> Delete(int id)
     {
-        await _service.EliminarAsync(id);
+        await _service.DeleteAsync(id);
         return NoContent();
     }
 
     /// <summary>Abre el Explorador de Windows con el archivo seleccionado.</summary>
-    [HttpPost("{id:int}/abrir-ubicacion")]
-    public async Task<IActionResult> AbrirUbicacion(int id)
+    [HttpPost("{id:int}/open-location")]
+    public async Task<IActionResult> OpenLocation(int id)
     {
-        await _service.AbrirUbicacionAsync(id);
+        await _service.OpenLocationAsync(id);
         return NoContent();
     }
 
     // ─────────────────────────── v1.1 ───────────────────────────
 
     /// <summary>Edita la descripción desde la biblioteca; re-sincroniza etiquetas (RF-F06).</summary>
-    [HttpPut("{id:int}/descripcion")]
-    public async Task<ActionResult<MediaItemDto>> ActualizarDescripcion(
-        int id, ActualizarDescripcionRequest request) =>
-        Ok(await _service.ActualizarDescripcionAsync(id, request));
+    [HttpPut("{id:int}/description")]
+    public async Task<ActionResult<MediaItemDto>> UpdateDescription(
+        int id, UpdateDescriptionRequest request) =>
+        Ok(await _service.UpdateDescriptionAsync(id, request));
 
     /// <summary>v1.3 — Obtiene la fecha de publicación de un link bajo demanda (RF-FP04).</summary>
-    [HttpPost("{id:int}/fecha-publicacion")]
-    public async Task<ActionResult<ResultadoFechaDto>> ObtenerFechaPublicacion(int id) =>
-        Ok(await _service.ObtenerFechaPublicacionAsync(id));
+    [HttpPost("{id:int}/published-date")]
+    public async Task<ActionResult<PublishedDateResultDto>> ObtenerPublishedAt(int id) =>
+        Ok(await _service.ObtenerPublishedAtAsync(id));
 
     /// <summary>
     /// Convierte un link en video (PRD link→video, RF-L04).
@@ -80,10 +80,10 @@ public class ItemsController : ControllerBase
     /// Los atributos de límite elevan el tope por defecto de ASP.NET
     /// (~28 MB), demasiado pequeño para videos — aquí hasta 2 GB.
     /// </summary>
-    [HttpPost("{id:int}/convertir-a-video")]
+    [HttpPost("{id:int}/convert-to-video")]
     [RequestSizeLimit(2_147_483_648)]
     [RequestFormLimits(MultipartBodyLengthLimit = 2_147_483_648)]
-    public async Task<ActionResult<MediaItemDto>> ConvertirAVideo(
+    public async Task<ActionResult<MediaItemDto>> ConvertToVideo(
         int id,
         IFormFile archivo,
         [FromForm] int categoriaId,
@@ -96,9 +96,9 @@ public class ItemsController : ControllerBase
         // El stream del archivo subido se pasa a la capa Application, que no
         // conoce IFormFile (tipo de ASP.NET): separación de capas intacta.
         await using var stream = archivo.OpenReadStream();
-        var dto = await _service.ConvertirLinkAVideoAsync(
+        var dto = await _service.ConvertLinkToVideoAsync(
             id, stream, archivo.FileName,
-            new ClasificarRequest(categoriaId, estrellas, descripcion));
+            new ClassifyRequest(categoriaId, estrellas, descripcion));
 
         return Ok(dto);
     }

@@ -19,6 +19,6 @@ public class InboxController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<List<MediaItemDto>>> Escanear() =>
-        Ok(await _service.EscanearAsync());
+    public async Task<ActionResult<List<MediaItemDto>>> Scan() =>
+        Ok(await _service.ScanAsync());
 }

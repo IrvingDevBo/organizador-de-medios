@@ -22,35 +22,35 @@ namespace MediaOrganizer.Infrastructure.Services;
 /// </summary>
 public partial class YtDlpDownloader : IVideoDownloader
 {
-    private readonly DescargaSettings _settings;
+    private readonly DownloadSettings _settings;
 
     [GeneratedRegex(@"\[download\]\s+([\d.]+)%")]
     private static partial Regex RegexProgreso();
 
-    public YtDlpDownloader(IOptions<DescargaSettings> settings)
+    public YtDlpDownloader(IOptions<DownloadSettings> settings)
     {
         _settings = settings.Value;
     }
 
-    private string RutaYtDlp => Path.Combine(_settings.RutaHerramientas, "yt-dlp.exe");
-    private string RutaFfmpeg => Path.Combine(_settings.RutaHerramientas, "ffmpeg.exe");
+    private string RutaYtDlp => Path.Combine(_settings.ToolsPath, "yt-dlp.exe");
+    private string RutaFfmpeg => Path.Combine(_settings.ToolsPath, "ffmpeg.exe");
 
-    public bool MotorDisponible => File.Exists(RutaYtDlp) && File.Exists(RutaFfmpeg);
+    public bool EngineAvailable => File.Exists(RutaYtDlp) && File.Exists(RutaFfmpeg);
 
-    public string? MotivoNoDisponible
+    public string? UnavailableReason
     {
         get
         {
-            if (MotorDisponible) return null;
+            if (EngineAvailable) return null;
             var faltan = new List<string>();
             if (!File.Exists(RutaYtDlp)) faltan.Add("yt-dlp.exe");
             if (!File.Exists(RutaFfmpeg)) faltan.Add("ffmpeg.exe");
             return $"Falta(n) {string.Join(" y ", faltan)} en la carpeta tools del proyecto " +
-                   $"({Path.GetFullPath(_settings.RutaHerramientas)}). Ver README, sección Novedades v1.2.";
+                   $"({Path.GetFullPath(_settings.ToolsPath)}). Ver README, sección Novedades v1.2.";
         }
     }
 
-    public async Task<ResultadoDescarga> DescargarAsync(
+    public async Task<DownloadResult> DownloadAsync(
         string url, string carpetaDestino, IProgress<double> progreso, CancellationToken ct)
     {
         // -f: mejor video+audio hasta el tope de calidad, en mp4 si se puede;
@@ -60,10 +60,10 @@ public partial class YtDlpDownloader : IVideoDownloader
         // --no-playlist: si el link apunta a una lista, solo el video puntual.
         var argumentos =
             $"--newline --no-playlist --no-warnings " +
-            $"--ffmpeg-location \"{Path.GetFullPath(_settings.RutaHerramientas)}\" " +
-            $"-f \"bv*[height<={_settings.CalidadMaxima}]+ba/b[height<={_settings.CalidadMaxima}]/b\" " +
+            $"--ffmpeg-location \"{Path.GetFullPath(_settings.ToolsPath)}\" " +
+            $"-f \"bv*[height<={_settings.MaxQuality}]+ba/b[height<={_settings.MaxQuality}]/b\" " +
             $"--merge-output-format mp4 " +
-            $"--max-filesize {_settings.TamanoMaxMB}m " +
+            $"--max-filesize {_settings.MaxSizeMB}m " +
             $"--socket-timeout 30 " +
             $"-o \"{Path.Combine(carpetaDestino, "%(title).80s [%(id)s].%(ext)s")}\" " +
             $"\"{url}\"";
@@ -124,7 +124,7 @@ public partial class YtDlpDownloader : IVideoDownloader
             // pero salga con código 0 — hay que detectarlo por el texto.
             if (textoSalida.Contains("max-filesize", StringComparison.OrdinalIgnoreCase) ||
                 textoSalida.Contains("File is larger than", StringComparison.OrdinalIgnoreCase))
-                return ResultadoDescarga.Error(TipoErrorDescarga.TamanoExcedido);
+                return DownloadResult.Error(DownloadErrorType.TamanoExcedido);
 
             // El archivo final: el más reciente de la carpeta que no sea parcial
             var archivo = new DirectoryInfo(carpetaDestino)
@@ -134,29 +134,29 @@ public partial class YtDlpDownloader : IVideoDownloader
                 .FirstOrDefault();
 
             return archivo is null
-                ? ResultadoDescarga.Error(TipoErrorDescarga.Desconocido, "yt-dlp terminó sin producir archivo")
-                : ResultadoDescarga.Ok(archivo.FullName);
+                ? DownloadResult.Error(DownloadErrorType.Desconocido, "yt-dlp terminó sin producir archivo")
+                : DownloadResult.Ok(archivo.FullName);
         }
 
-        return ResultadoDescarga.Error(ClasificarError(textoError + textoSalida), Recortar(textoError));
+        return DownloadResult.Error(ClasificarError(textoError + textoSalida), Recortar(textoError));
     }
 
     /// <summary>Mapeo de los textos de error de yt-dlp a tipos (tabla del PRD 6.2).</summary>
-    private static TipoErrorDescarga ClasificarError(string texto)
+    private static DownloadErrorType ClasificarError(string texto)
     {
         bool Contiene(params string[] patrones) =>
             patrones.Any(p => texto.Contains(p, StringComparison.OrdinalIgnoreCase));
 
         if (Contiene("Unsupported URL", "No video formats", "no video", "Unable to extract",
-                     "is not a valid URL")) return TipoErrorDescarga.NoEsVideo;
+                     "is not a valid URL")) return DownloadErrorType.NoEsVideo;
         if (Contiene("Private video", "unavailable", "has been removed", "does not exist",
-                     "This post", "account has been terminated")) return TipoErrorDescarga.PrivadoOEliminado;
+                     "This post", "account has been terminated")) return DownloadErrorType.PrivadoOEliminado;
         if (Contiene("login", "sign in", "cookies", "age-restricted", "age restricted",
-                     "authentication")) return TipoErrorDescarga.RequiereLogin;
-        if (Contiene("DRM")) return TipoErrorDescarga.NoPermitido;
+                     "authentication")) return DownloadErrorType.RequiereLogin;
+        if (Contiene("DRM")) return DownloadErrorType.NoPermitido;
         if (Contiene("timed out", "getaddrinfo", "Temporary failure", "Connection",
-                     "network", "unable to download")) return TipoErrorDescarga.Red;
-        return TipoErrorDescarga.Desconocido;
+                     "network", "unable to download")) return DownloadErrorType.Red;
+        return DownloadErrorType.Desconocido;
     }
 
     private static string? Recortar(string texto) =>

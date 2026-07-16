@@ -14,19 +14,19 @@ public class UnitOfWork : IUnitOfWork
     private readonly AppDbContext _context;
 
     public IMediaItemRepository Items { get; }
-    public ICategoriaRepository Categorias { get; }
-    public IUsuarioRepository Usuarios { get; }
-    public IConfiguracionRepository Configuracion { get; }
-    public IEtiquetaRepository Etiquetas { get; } // v1.1
+    public ICategoryRepository Categories { get; }
+    public IUserRepository Users { get; }
+    public ISettingsRepository Settings { get; }
+    public ITagRepository Tags { get; } // v1.1
 
     public UnitOfWork(AppDbContext context)
     {
         _context = context;
         Items = new MediaItemRepository(context);
-        Categorias = new CategoriaRepository(context);
-        Usuarios = new UsuarioRepository(context);
-        Configuracion = new ConfiguracionRepository(context);
-        Etiquetas = new EtiquetaRepository(context); // v1.1
+        Categories = new CategoryRepository(context);
+        Users = new UserRepository(context);
+        Settings = new SettingsRepository(context);
+        Tags = new TagRepository(context); // v1.1
     }
 
     public Task<int> SaveChangesAsync() => _context.SaveChangesAsync();

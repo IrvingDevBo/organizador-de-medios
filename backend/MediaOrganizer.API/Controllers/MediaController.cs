@@ -30,14 +30,14 @@ public class MediaController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> Servir(int id)
+    public async Task<IActionResult> Serve(int id)
     {
-        var item = await _items.ObtenerAsync(id);
+        var item = await _items.GetAsync(id);
 
-        if (item.RutaActual is null || !System.IO.File.Exists(item.RutaActual))
+        if (item.CurrentPath is null || !System.IO.File.Exists(item.CurrentPath))
             return NotFound(new { error = "El archivo no existe en el disco." });
 
-        if (!TiposMime.TryGetContentType(item.RutaActual, out var contentType))
+        if (!TiposMime.TryGetContentType(item.CurrentPath, out var contentType))
             contentType = "application/octet-stream";
 
         // v1.7 — FIX de un bug real (auto-bloqueo): con PhysicalFile, el
@@ -49,7 +49,7 @@ public class MediaController : ControllerBase
         // mueve el archivo aunque se esté reproduciendo, y el stream abierto
         // sigue leyendo sin cortarse (el handle "sigue" al archivo).
         var stream = new FileStream(
-            item.RutaActual, FileMode.Open, FileAccess.Read,
+            item.CurrentPath, FileMode.Open, FileAccess.Read,
             FileShare.ReadWrite | FileShare.Delete,
             bufferSize: 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
 

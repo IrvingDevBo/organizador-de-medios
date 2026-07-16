@@ -9,10 +9,10 @@ namespace MediaOrganizer.Application.Interfaces;
 public interface IVideoDownloader
 {
     /// <summary>¿Están los ejecutables del motor disponibles? (yt-dlp + ffmpeg)</summary>
-    bool MotorDisponible { get; }
+    bool EngineAvailable { get; }
 
     /// <summary>Descripción del problema cuando el motor no está disponible.</summary>
-    string? MotivoNoDisponible { get; }
+    string? UnavailableReason { get; }
 
     /// <summary>
     /// Descarga el video de la URL a la carpeta destino. Reporta avance por
@@ -20,19 +20,19 @@ public interface IVideoDownloader
     /// por errores de descarga: los devuelve tipificados en el resultado
     /// (el PRD trata el fallo como estado de primera clase, no excepción).
     /// </summary>
-    Task<ResultadoDescarga> DescargarAsync(
+    Task<DownloadResult> DownloadAsync(
         string url, string carpetaDestino, IProgress<double> progreso, CancellationToken ct);
 }
 
-/// <summary>Resultado tipificado: éxito con la ruta del archivo, o error clasificado.</summary>
-public record ResultadoDescarga(
+/// <summary>Result tipificado: éxito con la ruta del archivo, o error clasificado.</summary>
+public record DownloadResult(
     bool Exito,
-    string? RutaArchivo,
-    TipoErrorDescarga? TipoError,
-    string? DetalleTecnico)
+    string? FilePath,
+    DownloadErrorType? ErrorType,
+    string? TechnicalDetail)
 {
-    public static ResultadoDescarga Ok(string ruta) => new(true, ruta, null, null);
-    public static ResultadoDescarga Error(TipoErrorDescarga tipo, string? detalle = null) =>
+    public static DownloadResult Ok(string ruta) => new(true, ruta, null, null);
+    public static DownloadResult Error(DownloadErrorType tipo, string? detalle = null) =>
         new(false, null, tipo, detalle);
 }
 
@@ -40,7 +40,7 @@ public record ResultadoDescarga(
 /// Clasificación de fallos (PRD 6.2): cada tipo tiene su mensaje de usuario
 /// en lenguaje simple. El mapeo texto-técnico→tipo lo hace Infrastructure.
 /// </summary>
-public enum TipoErrorDescarga
+public enum DownloadErrorType
 {
     NoEsVideo,          // "Este link no contiene un video"
     PrivadoOEliminado,  // "El contenido es privado o fue eliminado"

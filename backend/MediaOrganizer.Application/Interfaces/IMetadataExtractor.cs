@@ -14,21 +14,21 @@ public interface IMetadataExtractor
     /// descargador). Distingue "no hay fecha" (definitivo) de "falló la red"
     /// (reintentable) para no reintentar a ciegas (RF-FP07).
     /// </summary>
-    Task<ResultadoMetadatos> ObtenerFechaAsync(string url, CancellationToken ct);
+    Task<MetadataResult> GetDateAsync(string url, CancellationToken ct);
 }
 
-public enum EstadoMetadatos
+public enum MetadataStatus
 {
     Obtenida,  // se encontró la fecha
-    SinFecha,  // la consulta funcionó pero no hay fecha → marcar consultado
+    WithoutDate,  // la consulta funcionó pero no hay fecha → marcar consultado
     Fallo      // error transitorio (red/timeout) → reintentable, no marcar
 }
 
-/// <param name="Fuente">"yt-dlp" | "opengraph" — de dónde salió (traza/depuración).</param>
-public record ResultadoMetadatos(EstadoMetadatos Estado, DateTime? Fecha, string? Fuente)
+/// <param name="Source">"yt-dlp" | "opengraph" — de dónde salió (traza/depuración).</param>
+public record MetadataResult(MetadataStatus Status, DateTime? Fecha, string? Source)
 {
-    public static ResultadoMetadatos Ok(DateTime fecha, string fuente) =>
-        new(EstadoMetadatos.Obtenida, fecha, fuente);
-    public static readonly ResultadoMetadatos SinFecha = new(EstadoMetadatos.SinFecha, null, null);
-    public static readonly ResultadoMetadatos Fallo = new(EstadoMetadatos.Fallo, null, null);
+    public static MetadataResult Ok(DateTime fecha, string fuente) =>
+        new(MetadataStatus.Obtenida, fecha, fuente);
+    public static readonly MetadataResult WithoutDate = new(MetadataStatus.WithoutDate, null, null);
+    public static readonly MetadataResult Fallo = new(MetadataStatus.Fallo, null, null);
 }

@@ -22,15 +22,15 @@ namespace MediaOrganizer.Infrastructure.Services;
 public class JwtTokenGenerator : IJwtTokenGenerator
 {
     private readonly JwtSettings _settings;
-    private readonly IEspacioRegistro _espacios;
+    private readonly IWorkspaceRegistry _espacios;
 
-    public JwtTokenGenerator(IOptions<JwtSettings> options, IEspacioRegistro espacios)
+    public JwtTokenGenerator(IOptions<JwtSettings> options, IWorkspaceRegistry espacios)
     {
         _settings = options.Value;
         _espacios = espacios;
     }
 
-    public (string Token, DateTime ExpiraEn) GenerarToken(Usuario usuario)
+    public (string Token, DateTime ExpiresAt) GenerateToken(User usuario)
     {
         var claims = new[]
         {
@@ -43,12 +43,12 @@ public class JwtTokenGenerator : IJwtTokenGenerator
             // espacio A podría autenticar en B (ambas BDs suelen tener un
             // usuario con id 1) y las sesiones se cruzarían. La validación
             // del claim está en Program.cs (OnTokenValidated).
-            new Claim("espacio", _espacios.NombreActivo)
+            new Claim("espacio", _espacios.ActiveName)
         };
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_settings.Key));
         var credenciales = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-        var expira = DateTime.UtcNow.AddHours(_settings.ExpiracionHoras);
+        var expira = DateTime.UtcNow.AddHours(_settings.ExpirationHours);
 
         var token = new JwtSecurityToken(
             issuer: _settings.Issuer,

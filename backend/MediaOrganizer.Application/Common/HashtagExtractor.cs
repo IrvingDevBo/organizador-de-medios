@@ -21,7 +21,7 @@ public static partial class HashtagExtractor
     /// — deduplicados por la forma normalizada (RF-F05), conservando como
     /// display la primera forma en que se escribió.
     /// </summary>
-    public static List<(string Nombre, string Display)> Extraer(string? texto)
+    public static List<(string Name, string Display)> Extract(string? texto)
     {
         var resultado = new List<(string, string)>();
         if (string.IsNullOrWhiteSpace(texto)) return resultado;
@@ -30,7 +30,7 @@ public static partial class HashtagExtractor
         foreach (Match m in RegexHashtag().Matches(texto))
         {
             var display = m.Groups[1].Value;
-            var nombre = TextoNormalizador.Normalizar(display);
+            var nombre = TextNormalizer.Normalize(display);
             if (nombre.Length > 0 && vistos.Add(nombre))
                 resultado.Add((nombre, display));
         }

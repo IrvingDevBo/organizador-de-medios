@@ -16,41 +16,41 @@ public interface IMediaItemRepository : IRepository<MediaItem>
     Task<List<MediaItem>> GetInboxAsync();
 
     /// <summary>Links en la cola de pendientes (PRD 5.3).</summary>
-    Task<List<MediaItem>> GetLinksPendientesAsync();
+    Task<List<MediaItem>> GetPendingLinksAsync();
 
     /// <summary>
     /// Búsqueda con filtros de la biblioteca (RF-11, ampliada en v1.1 por el
     /// PRD de búsqueda): términos de texto (AND entre sí, sobre las columnas
     /// normalizadas + URL) y etiquetas exactas (AND, RF-B03/B04).
     /// </summary>
-    Task<List<MediaItem>> BuscarClasificadosAsync(
-        int? categoriaId, int? estrellasMin, TipoItem? tipo,
+    Task<List<MediaItem>> SearchClassifiedAsync(
+        int? categoryId, int? minStars, ItemType? tipo,
         List<string> terminos, List<string> etiquetas);
 
     /// <summary>Item con sus etiquetas cargadas (para sincronizar/mapear).</summary>
-    Task<MediaItem?> GetConEtiquetasAsync(int id);
+    Task<MediaItem?> GetWithTagsAsync(int id);
 
     // ─── v1.2: PRD "Links duplicados" ───
 
     /// <summary>Items existentes cuyas URL normalizadas estén en la lista (para detectar duplicados al ingresar).</summary>
-    Task<List<MediaItem>> GetPorUrlsNormalizadasAsync(List<string> urlsNormalizadas);
+    Task<List<MediaItem>> GetByNormalizedUrlsAsync(List<string> urlsNormalizadas);
 
     /// <summary>Todos los links sin clasificar (inbox + pendientes), para la limpieza de duplicados.</summary>
-    Task<List<MediaItem>> GetLinksSinClasificarAsync();
+    Task<List<MediaItem>> GetUnclassifiedLinksAsync();
 
     /// <summary>URLs normalizadas ya asignadas en el sistema (para el backfill de la migración).</summary>
-    Task<List<string>> GetUrlsNormalizadasExistentesAsync();
+    Task<List<string>> GetExistingNormalizedUrlsAsync();
 
     // ─── v1.3: PRD "Fecha de publicación" ───
 
     /// <summary>Links con URL cuya fecha de publicación aún no se ha consultado (para el lote, RF-FP05/FP07).</summary>
-    Task<List<MediaItem>> GetLinksSinFechaAsync();
+    Task<List<MediaItem>> GetLinksWithoutDateAsync();
 
     /// <summary>Busca un item de archivo por su ruta actual en disco.</summary>
-    Task<MediaItem?> GetByRutaAsync(string ruta);
+    Task<MediaItem?> GetByPathAsync(string ruta);
 
     /// <summary>¿Existe ya un link con esta URL sin clasificar? (evita duplicar al pegar dos veces).</summary>
-    Task<bool> ExisteLinkAsync(string url);
+    Task<bool> LinkExistsAsync(string url);
 
-    Task<int> ContarPorCategoriaAsync(int categoriaId);
+    Task<int> CountByCategoryAsync(int categoriaId);
 }

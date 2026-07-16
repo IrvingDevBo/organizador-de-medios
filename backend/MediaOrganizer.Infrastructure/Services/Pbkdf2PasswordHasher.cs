@@ -30,7 +30,7 @@ public class Pbkdf2PasswordHasher : IPasswordHasher
         return $"{Iteraciones}.{Convert.ToBase64String(sal)}.{Convert.ToBase64String(hash)}";
     }
 
-    public bool Verificar(string password, string hashAlmacenado)
+    public bool Verify(string password, string hashAlmacenado)
     {
         var partes = hashAlmacenado.Split('.');
         if (partes.Length != 3) return false;

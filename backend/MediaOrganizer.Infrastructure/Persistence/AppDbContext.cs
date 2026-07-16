@@ -16,16 +16,16 @@ public class AppDbContext : DbContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
-    public DbSet<Usuario> Usuarios => Set<Usuario>();
-    public DbSet<Categoria> Categorias => Set<Categoria>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Category> Categories => Set<Category>();
     public DbSet<MediaItem> Items => Set<MediaItem>();
-    public DbSet<Configuracion> Configuraciones => Set<Configuracion>();
+    public DbSet<Settings> Settings => Set<Settings>();
 
     // v1.1 — PRD formato híbrido: etiquetas + esquema fase 2
-    public DbSet<Etiqueta> Etiquetas => Set<Etiqueta>();
-    public DbSet<ItemEtiqueta> ItemEtiquetas => Set<ItemEtiqueta>();
-    public DbSet<CampoCategoria> CamposCategoria => Set<CampoCategoria>();
-    public DbSet<ItemValorCampo> ItemValoresCampo => Set<ItemValorCampo>();
+    public DbSet<Tag> Tags => Set<Tag>();
+    public DbSet<ItemTag> ItemTags => Set<ItemTag>();
+    public DbSet<CategoryField> CategoryFields => Set<CategoryField>();
+    public DbSet<ItemFieldValue> ItemFieldValues => Set<ItemFieldValue>();
 
     /// <summary>
     /// Fluent API de EF: configuración del modelo (índices, restricciones,
@@ -34,93 +34,93 @@ public class AppDbContext : DbContext
     /// </summary>
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<Usuario>(e =>
+        modelBuilder.Entity<User>(e =>
         {
             e.HasIndex(u => u.Email).IsUnique();
             e.Property(u => u.Email).HasMaxLength(200);
         });
 
-        modelBuilder.Entity<Categoria>(e =>
+        modelBuilder.Entity<Category>(e =>
         {
-            e.HasIndex(c => c.Nombre).IsUnique(); // PRD 10.1: nombre UNIQUE
-            e.Property(c => c.Nombre).HasMaxLength(80);
-            e.Property(c => c.Icono).HasMaxLength(16); // v1.8: emoji (varios code points)
+            e.HasIndex(c => c.Name).IsUnique(); // PRD 10.1: nombre UNIQUE
+            e.Property(c => c.Name).HasMaxLength(80);
+            e.Property(c => c.Icon).HasMaxLength(16); // v1.8: emoji (varios code points)
         });
 
         modelBuilder.Entity<MediaItem>(e =>
         {
             // Los enums se guardan como texto legible ('video', 'inbox'...)
             // igual que el esquema del PRD 10.1; facilita inspeccionar la BD.
-            e.Property(i => i.Tipo).HasConversion<string>().HasMaxLength(20);
-            e.Property(i => i.Estado).HasConversion<string>().HasMaxLength(20);
+            e.Property(i => i.Type).HasConversion<string>().HasMaxLength(20);
+            e.Property(i => i.Status).HasConversion<string>().HasMaxLength(20);
 
-            e.HasIndex(i => i.Estado);          // el inbox y la biblioteca filtran por estado
-            e.HasIndex(i => i.CategoriaId);
+            e.HasIndex(i => i.Status);          // el inbox y la biblioteca filtran por estado
+            e.HasIndex(i => i.CategoryId);
 
             // FK opcional: un item sin clasificar no tiene categoría.
             // Restrict: no se puede borrar una categoría con items (regla PRD 6.1).
-            e.HasOne(i => i.Categoria)
+            e.HasOne(i => i.Category)
                 .WithMany(c => c.Items)
-                .HasForeignKey(i => i.CategoriaId)
+                .HasForeignKey(i => i.CategoryId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             // v1.1: columnas de descripción + normalizadas (para búsqueda RF-B02)
-            e.Property(i => i.Descripcion).HasMaxLength(2000);
-            e.Property(i => i.DescripcionNormalizada).HasMaxLength(2000);
-            e.Property(i => i.NombreNormalizado).HasMaxLength(300).HasDefaultValue(string.Empty);
-            e.HasIndex(i => i.NombreNormalizado);
+            e.Property(i => i.Description).HasMaxLength(2000);
+            e.Property(i => i.NormalizedDescription).HasMaxLength(2000);
+            e.Property(i => i.NormalizedName).HasMaxLength(300).HasDefaultValue(string.Empty);
+            e.HasIndex(i => i.NormalizedName);
 
             // v1.2 (RF-DUP04): unicidad de URL normalizada A NIVEL DE BD —
             // la red de seguridad del PRD: aunque la lógica fallara, el
             // INSERT de un duplicado es rechazado. En SQLite un índice
             // UNIQUE admite múltiples NULL (archivos no-link quedan null).
-            e.Property(i => i.UrlNormalizada).HasMaxLength(500);
-            e.HasIndex(i => i.UrlNormalizada).IsUnique();
+            e.Property(i => i.NormalizedUrl).HasMaxLength(500);
+            e.HasIndex(i => i.NormalizedUrl).IsUnique();
         });
 
         // ─── v1.1: etiquetas (relación muchos-a-muchos explícita) ───
 
-        modelBuilder.Entity<Etiqueta>(e =>
+        modelBuilder.Entity<Tag>(e =>
         {
-            e.HasIndex(t => t.Nombre).IsUnique(); // forma normalizada única
-            e.Property(t => t.Nombre).HasMaxLength(60);
+            e.HasIndex(t => t.Name).IsUnique(); // forma normalizada única
+            e.Property(t => t.Name).HasMaxLength(60);
             e.Property(t => t.Display).HasMaxLength(60);
         });
 
-        modelBuilder.Entity<ItemEtiqueta>(e =>
+        modelBuilder.Entity<ItemTag>(e =>
         {
             // Clave primaria COMPUESTA: el par (item, etiqueta) no se repite
-            e.HasKey(ie => new { ie.ItemId, ie.EtiquetaId });
+            e.HasKey(ie => new { ie.ItemId, ie.TagId });
 
             // Cascade: si se borra el item, sus asociaciones caen con él
             e.HasOne(ie => ie.Item)
-                .WithMany(i => i.ItemEtiquetas)
+                .WithMany(i => i.ItemTags)
                 .HasForeignKey(ie => ie.ItemId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            e.HasOne(ie => ie.Etiqueta)
-                .WithMany(t => t.ItemEtiquetas)
-                .HasForeignKey(ie => ie.EtiquetaId)
+            e.HasOne(ie => ie.Tag)
+                .WithMany(t => t.ItemTags)
+                .HasForeignKey(ie => ie.TagId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
         // ─── v1.1: fase 2 del PRD de formato (RF-F09) — esquema sin uso aún ───
 
-        modelBuilder.Entity<CampoCategoria>(e =>
+        modelBuilder.Entity<CategoryField>(e =>
         {
-            e.Property(c => c.Nombre).HasMaxLength(80);
-            e.HasOne(c => c.Categoria)
+            e.Property(c => c.Name).HasMaxLength(80);
+            e.HasOne(c => c.Category)
                 .WithMany()
-                .HasForeignKey(c => c.CategoriaId)
+                .HasForeignKey(c => c.CategoryId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
-        modelBuilder.Entity<ItemValorCampo>(e =>
+        modelBuilder.Entity<ItemFieldValue>(e =>
         {
-            e.HasKey(v => new { v.ItemId, v.CampoId });
-            e.Property(v => v.Valor).HasMaxLength(500);
+            e.HasKey(v => new { v.ItemId, v.FieldId });
+            e.Property(v => v.Value).HasMaxLength(500);
             e.HasOne(v => v.Item).WithMany().HasForeignKey(v => v.ItemId).OnDelete(DeleteBehavior.Cascade);
-            e.HasOne(v => v.Campo).WithMany().HasForeignKey(v => v.CampoId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(v => v.Field).WithMany().HasForeignKey(v => v.FieldId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 
@@ -140,9 +140,9 @@ public class AppDbContext : DbContext
         {
             if (entry.State is EntityState.Added or EntityState.Modified)
             {
-                entry.Entity.NombreNormalizado = TextoNormalizador.Normalizar(entry.Entity.Nombre);
-                entry.Entity.DescripcionNormalizada =
-                    entry.Entity.Descripcion is null ? null : TextoNormalizador.Normalizar(entry.Entity.Descripcion);
+                entry.Entity.NormalizedName = TextNormalizer.Normalize(entry.Entity.Name);
+                entry.Entity.NormalizedDescription =
+                    entry.Entity.Description is null ? null : TextNormalizer.Normalize(entry.Entity.Description);
             }
         }
         return base.SaveChangesAsync(cancellationToken);

@@ -28,28 +28,28 @@ builder.Services.AddApplication();
 // petición desde el registro de espacios (ver AddInfrastructure).
 builder.Services.AddInfrastructure();
 
-// v1.5 — Espacios de trabajo: la cadena de appsettings pasa a ser solo la
+// v1.5 — Workspaces de trabajo: la cadena de appsettings pasa a ser solo la
 // SEMILLA del primer arranque (crea el espacio "Personal" con la BD actual).
-builder.Services.Configure<EspaciosSettings>(builder.Configuration.GetSection(EspaciosSettings.Seccion));
-builder.Services.PostConfigure<EspaciosSettings>(s =>
+builder.Services.Configure<WorkspacesSettings>(builder.Configuration.GetSection(WorkspacesSettings.Section));
+builder.Services.PostConfigure<WorkspacesSettings>(s =>
 {
-    s.RutaRegistro = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, s.RutaRegistro));
-    s.CarpetaBds = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, s.CarpetaBds));
-    s.ConexionSeed = builder.Configuration.GetConnectionString("Default") ?? "Data Source=organizador.db";
+    s.RegistryPath = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, s.RegistryPath));
+    s.DbFolder = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, s.DbFolder));
+    s.SeedConnection = builder.Configuration.GetConnectionString("Default") ?? "Data Source=organizador.db";
 });
 
 // Options Pattern: la sección "Jwt" de appsettings.json se vuelca tipada
 // en JwtSettings, inyectable como IOptions<JwtSettings>.
-builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection(JwtSettings.Seccion));
+builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection(JwtSettings.Section));
 
 // v1.2 — Descargas: se binda la sección y luego PostConfigure convierte las
 // rutas relativas en absolutas respecto al content root (solo el host sabe
 // dónde está parado; Application recibe rutas ya resueltas).
-builder.Services.Configure<DescargaSettings>(builder.Configuration.GetSection(DescargaSettings.Seccion));
-builder.Services.PostConfigure<DescargaSettings>(s =>
+builder.Services.Configure<DownloadSettings>(builder.Configuration.GetSection(DownloadSettings.Section));
+builder.Services.PostConfigure<DownloadSettings>(s =>
 {
-    s.RutaHerramientas = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, s.RutaHerramientas));
-    s.RutaTemporal = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, s.RutaTemporal));
+    s.ToolsPath = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, s.ToolsPath));
+    s.TempPath = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, s.TempPath));
 });
 
 builder.Services.AddControllers();
@@ -74,7 +74,7 @@ builder.Services.AddCors(options =>
 // "Authorization: Bearer <token>", valida la firma, el emisor, la audiencia
 // y la expiración. Si es válido, construye el ClaimsPrincipal (User) que
 // los controladores con [Authorize] exigen.
-var jwt = builder.Configuration.GetSection(JwtSettings.Seccion).Get<JwtSettings>()!;
+var jwt = builder.Configuration.GetSection(JwtSettings.Section).Get<JwtSettings>()!;
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -114,9 +114,9 @@ builder.Services
             OnTokenValidated = context =>
             {
                 var registro = context.HttpContext.RequestServices
-                    .GetRequiredService<MediaOrganizer.Application.Interfaces.IEspacioRegistro>();
+                    .GetRequiredService<MediaOrganizer.Application.Interfaces.IWorkspaceRegistry>();
                 var claim = context.Principal?.FindFirst("espacio")?.Value;
-                if (!string.Equals(claim, registro.NombreActivo, StringComparison.Ordinal))
+                if (!string.Equals(claim, registro.ActiveName, StringComparison.Ordinal))
                     context.Fail("El token pertenece a otro espacio de trabajo.");
                 return Task.CompletedTask;
             }
@@ -175,28 +175,28 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.Migrate();
 
-    // v1.2 (PRD duplicados, sección 7): backfill de UrlNormalizada para los
+    // v1.2 (PRD duplicados, sección 7): backfill de NormalizedUrl para los
     // links creados antes del feature. Idempotente: en arranques siguientes
     // no encuentra nada pendiente y no hace nada.
     var links = scope.ServiceProvider.GetRequiredService<MediaOrganizer.Application.Services.ILinkService>();
-    await links.BackfillUrlsNormalizadasAsync();
+    await links.BackfillNormalizedUrlsAsync();
 }
 
 // v1.2 (PRD descarga, 6.1): limpiar temporales huérfanos de descargas
 // interrumpidas, y avisar en el arranque si el motor no está disponible.
 {
-    var descargaSettings = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<DescargaSettings>>().Value;
+    var descargaSettings = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<DownloadSettings>>().Value;
     try
     {
-        if (Directory.Exists(descargaSettings.RutaTemporal))
-            Directory.Delete(descargaSettings.RutaTemporal, recursive: true);
-        Directory.CreateDirectory(descargaSettings.RutaTemporal);
+        if (Directory.Exists(descargaSettings.TempPath))
+            Directory.Delete(descargaSettings.TempPath, recursive: true);
+        Directory.CreateDirectory(descargaSettings.TempPath);
     }
     catch { /* no impedir el arranque por un temporal bloqueado */ }
 
-    var descargas = app.Services.GetRequiredService<MediaOrganizer.Application.Services.IDescargaService>();
-    if (!descargas.Motor.Disponible)
-        app.Logger.LogWarning("Motor de descarga no disponible: {Motivo}", descargas.Motor.Mensaje);
+    var descargas = app.Services.GetRequiredService<MediaOrganizer.Application.Services.IDownloadService>();
+    if (!descargas.Engine.Disponible)
+        app.Logger.LogWarning("Motor de descarga no disponible: {Reason}", descargas.Engine.Message);
 }
 
 // --- 3) Pipeline de middleware (¡el orden importa!) ---

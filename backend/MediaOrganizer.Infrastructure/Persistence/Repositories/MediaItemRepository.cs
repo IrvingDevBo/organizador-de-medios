@@ -18,108 +18,108 @@ public class MediaItemRepository : Repository<MediaItem>, IMediaItemRepository
 
     public async Task<List<MediaItem>> GetInboxAsync() =>
         await Context.Items
-            .Where(i => i.Estado == EstadoItem.Inbox)
+            .Where(i => i.Status == ItemStatus.Inbox)
             .ToListAsync();
 
-    public async Task<List<MediaItem>> GetLinksPendientesAsync() =>
+    public async Task<List<MediaItem>> GetPendingLinksAsync() =>
         await Context.Items
             .AsNoTracking()
-            .Where(i => i.Tipo == TipoItem.Link && i.Estado == EstadoItem.Pendiente)
+            .Where(i => i.Type == ItemType.Link && i.Status == ItemStatus.Pending)
             .ToListAsync();
 
-    public async Task<List<MediaItem>> BuscarClasificadosAsync(
-        int? categoriaId, int? estrellasMin, TipoItem? tipo,
-        List<string> terminos, List<string> etiquetas)
+    public async Task<List<MediaItem>> SearchClassifiedAsync(
+        int? categoryId, int? minStars, ItemType? type,
+        List<string> terms, List<string> tags)
     {
         // Consulta componible: los Where solo se agregan si el filtro vino.
         // EF arma UNA sola sentencia SQL con las condiciones necesarias.
         var query = Context.Items
             .AsNoTracking()
-            .Include(i => i.Categoria) // eager loading del nombre de categoría
-            .Include(i => i.ItemEtiquetas).ThenInclude(ie => ie.Etiqueta) // v1.1: chips de etiquetas
-            .Where(i => i.Estado == EstadoItem.Clasificado);
+            .Include(i => i.Category) // eager loading del nombre de categoría
+            .Include(i => i.ItemTags).ThenInclude(ie => ie.Tag) // v1.1: chips de etiquetas
+            .Where(i => i.Status == ItemStatus.Classified);
 
-        if (categoriaId.HasValue)
-            query = query.Where(i => i.CategoriaId == categoriaId.Value);
+        if (categoryId.HasValue)
+            query = query.Where(i => i.CategoryId == categoryId.Value);
 
-        if (estrellasMin.HasValue)
-            query = query.Where(i => i.Estrellas >= estrellasMin.Value);
+        if (minStars.HasValue)
+            query = query.Where(i => i.Stars >= minStars.Value);
 
-        if (tipo.HasValue)
-            query = query.Where(i => i.Tipo == tipo.Value);
+        if (type.HasValue)
+            query = query.Where(i => i.Type == type.Value);
 
         // v1.1 (RF-B01/B02/B04): cada término debe aparecer (AND) en nombre,
         // descripción (columnas normalizadas, sin acentos) o URL.
-        foreach (var t in terminos)
+        foreach (var t in terms)
         {
-            var termino = t; // evitar capturar la variable del foreach
+            var term = t; // evitar capturar la variable del foreach
             query = query.Where(i =>
-                i.NombreNormalizado.Contains(termino) ||
-                (i.DescripcionNormalizada != null && i.DescripcionNormalizada.Contains(termino)) ||
-                (i.Url != null && i.Url.ToLower().Contains(termino)) ||
-                (i.UrlOrigen != null && i.UrlOrigen.ToLower().Contains(termino)));
+                i.NormalizedName.Contains(term) ||
+                (i.NormalizedDescription != null && i.NormalizedDescription.Contains(term)) ||
+                (i.Url != null && i.Url.ToLower().Contains(term)) ||
+                (i.SourceUrl != null && i.SourceUrl.ToLower().Contains(term)));
         }
 
         // v1.1 (RF-B03/B04): el item debe tener TODAS las etiquetas pedidas.
         // Cada Any() se traduce a un EXISTS sobre la tabla de unión.
-        foreach (var e in etiquetas)
+        foreach (var e in tags)
         {
             var tag = e;
-            query = query.Where(i => i.ItemEtiquetas.Any(ie => ie.Etiqueta.Nombre == tag));
+            query = query.Where(i => i.ItemTags.Any(ie => ie.Tag.Name == tag));
         }
 
         // Orden por fecha de clasificación: decisión explícita del PRD de
         // búsqueda (no-objetivo: ranking de relevancia en v1)
         return await query
-            .OrderByDescending(i => i.FechaClasificacion)
+            .OrderByDescending(i => i.ClassifiedAt)
             .ToListAsync();
     }
 
     // ─── v1.2: PRD "Links duplicados" ───
 
-    public async Task<List<MediaItem>> GetPorUrlsNormalizadasAsync(List<string> urlsNormalizadas) =>
+    public async Task<List<MediaItem>> GetByNormalizedUrlsAsync(List<string> urlsNormalizadas) =>
         await Context.Items
             .AsNoTracking()
-            .Where(i => i.UrlNormalizada != null && urlsNormalizadas.Contains(i.UrlNormalizada))
+            .Where(i => i.NormalizedUrl != null && urlsNormalizadas.Contains(i.NormalizedUrl))
             .ToListAsync();
 
-    public async Task<List<MediaItem>> GetLinksSinClasificarAsync() =>
+    public async Task<List<MediaItem>> GetUnclassifiedLinksAsync() =>
         await Context.Items
-            .Where(i => i.Tipo == TipoItem.Link &&
-                        (i.Estado == EstadoItem.Inbox || i.Estado == EstadoItem.Pendiente))
+            .Where(i => i.Type == ItemType.Link &&
+                        (i.Status == ItemStatus.Inbox || i.Status == ItemStatus.Pending))
             .ToListAsync();
 
-    public async Task<List<string>> GetUrlsNormalizadasExistentesAsync() =>
+    public async Task<List<string>> GetExistingNormalizedUrlsAsync() =>
         await Context.Items
             .AsNoTracking()
-            .Where(i => i.UrlNormalizada != null)
-            .Select(i => i.UrlNormalizada!)
+            .Where(i => i.NormalizedUrl != null)
+            .Select(i => i.NormalizedUrl!)
             .ToListAsync();
 
     // ─── v1.3: PRD "Fecha de publicación" ───
 
-    public async Task<List<MediaItem>> GetLinksSinFechaAsync() =>
+    public async Task<List<MediaItem>> GetLinksWithoutDateAsync() =>
         await Context.Items
-            .Where(i => i.Tipo == TipoItem.Link && i.Url != null && !i.FechaPublicacionConsultada)
-            .OrderBy(i => i.FechaIngreso)
+            .Where(i => i.Type == ItemType.Link && i.Url != null && !i.PublishedAtChecked)
+            .OrderBy(i => i.AddedAt)
             .ToListAsync();
 
     /// <summary>v1.1: item con etiquetas cargadas, para sincronizar hashtags y mapear DTOs.</summary>
-    public async Task<MediaItem?> GetConEtiquetasAsync(int id) =>
+    public async Task<MediaItem?> GetWithTagsAsync(int id) =>
         await Context.Items
-            .Include(i => i.Categoria)
-            .Include(i => i.ItemEtiquetas).ThenInclude(ie => ie.Etiqueta)
+            .Include(i => i.Category)
+            .Include(i => i.ItemTags).ThenInclude(ie => ie.Tag)
             .FirstOrDefaultAsync(i => i.Id == id);
 
-    public async Task<MediaItem?> GetByRutaAsync(string ruta) =>
-        await Context.Items.FirstOrDefaultAsync(i => i.RutaActual == ruta);
+    public async Task<MediaItem?> GetByPathAsync(string ruta) =>
+        await Context.Items.FirstOrDefaultAsync(i => i.CurrentPath == ruta);
 
-    public async Task<bool> ExisteLinkAsync(string url) =>
+    public async Task<bool> LinkExistsAsync(string url) =>
         await Context.Items.AnyAsync(i =>
-            i.Tipo == TipoItem.Link &&
+            i.Type == ItemType.Link &&
             i.Url == url &&
-            i.Estado != EstadoItem.Clasificado);
+            i.Status != ItemStatus.Classified);
 
-    public async Task<int> ContarPorCategoriaAsync(int categoriaId) =>
-        await Context.Items.CountAsync(i => i.CategoriaId == categoriaId);
+    public async Task<int> CountByCategoryAsync(int categoriaId) =>
+        await Context.Items.CountAsync(i => i.CategoryId == categoriaId);
 }

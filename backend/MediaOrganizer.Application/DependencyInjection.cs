@@ -18,26 +18,26 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddScoped<IAuthService, AuthService>();
-        services.AddScoped<IConfiguracionService, ConfiguracionService>();
-        services.AddScoped<ICategoriaService, CategoriaService>();
+        services.AddScoped<ISettingsService, SettingsService>();
+        services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<IInboxService, InboxService>();
         services.AddScoped<IMediaItemService, MediaItemService>();
         services.AddScoped<ILinkService, LinkService>();
-        services.AddScoped<IBibliotecaService, BibliotecaService>();
-        services.AddScoped<IEtiquetaService, EtiquetaService>(); // v1.1
+        services.AddScoped<ILibraryService, LibraryService>();
+        services.AddScoped<ITagService, TagService>(); // v1.1
 
         // v1.2: SINGLETON a propósito — guarda el estado de la única
-        // descarga en curso (PRD 4.5: una a la vez); ver DescargaService.
-        services.AddSingleton<IDescargaService, DescargaService>();
+        // descarga en curso (PRD 4.5: una a la vez); ver DownloadService.
+        services.AddSingleton<IDownloadService, DownloadService>();
 
         // v1.3: lote de fechas, también singleton con estado (una a la vez)
-        services.AddSingleton<IActualizacionFechasService, ActualizacionFechasService>();
+        services.AddSingleton<IDatesUpdateService, DatesUpdateService>();
 
-        services.AddScoped<IPapeleraService, PapeleraService>(); // v1.4
+        services.AddScoped<ITrashService, TrashService>(); // v1.4
 
         // v1.5: orquestador de espacios de trabajo (singleton: coordina
         // registro + migraciones + bloqueo por operaciones en curso)
-        services.AddSingleton<IEspaciosService, EspaciosService>();
+        services.AddSingleton<IWorkspacesService, WorkspacesService>();
 
         // Registra TODOS los validadores de FluentValidation del ensamblado
         // de una vez (los encuentra por reflexión).

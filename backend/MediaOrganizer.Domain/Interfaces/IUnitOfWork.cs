@@ -12,10 +12,10 @@ namespace MediaOrganizer.Domain.Interfaces;
 public interface IUnitOfWork
 {
     IMediaItemRepository Items { get; }
-    ICategoriaRepository Categorias { get; }
-    IUsuarioRepository Usuarios { get; }
-    IConfiguracionRepository Configuracion { get; }
-    IEtiquetaRepository Etiquetas { get; } // v1.1: etiquetas de las descripciones
+    ICategoryRepository Categories { get; }
+    IUserRepository Users { get; }
+    ISettingsRepository Settings { get; }
+    ITagRepository Tags { get; } // v1.1: etiquetas de las descripciones
 
     /// <summary>Confirma todos los cambios pendientes en una sola transacción.</summary>
     Task<int> SaveChangesAsync();

@@ -29,7 +29,7 @@ public class AuthController : ControllerBase
     [HttpPost("register")]
     [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
     public async Task<ActionResult<AuthResponse>> Register(RegisterRequest request) =>
-        Ok(await _auth.RegistrarAsync(request));
+        Ok(await _auth.RegisterAsync(request));
 
     /// <summary>Inicia sesión y devuelve un token JWT.</summary>
     [HttpPost("login")]

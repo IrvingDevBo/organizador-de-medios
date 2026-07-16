@@ -17,12 +17,12 @@ namespace MediaOrganizer.Infrastructure.Services;
 ///     mismo yt-dlp.exe de la descarga (tools/).
 ///  2) Open Graph / JSON-LD: para links que no son video, un GET al HTML y se
 ///     leen las meta-tags de fecha. Sin librería nueva (HttpClient + regex).
-/// El resultado se tipifica (Obtenida/SinFecha/Fallo) para no reintentar a
+/// El resultado se tipifica (Obtenida/WithoutDate/Fallo) para no reintentar a
 /// ciegas los que definitivamente no tienen fecha (RF-FP07).
 /// </summary>
 public partial class MetadataExtractor : IMetadataExtractor
 {
-    private readonly DescargaSettings _settings;
+    private readonly DownloadSettings _settings;
 
     // HttpClient estático y reutilizado: crear uno por request agota los
     // sockets del sistema (patrón recomendado por .NET). El User-Agent evita
@@ -46,14 +46,14 @@ public partial class MetadataExtractor : IMetadataExtractor
     [GeneratedRegex(@"""datePublished""\s*:\s*""([^""]+)""", RegexOptions.IgnoreCase)]
     private static partial Regex RegexJsonLdFecha();
 
-    public MetadataExtractor(IOptions<DescargaSettings> settings)
+    public MetadataExtractor(IOptions<DownloadSettings> settings)
     {
         _settings = settings.Value;
     }
 
-    private string RutaYtDlp => Path.Combine(_settings.RutaHerramientas, "yt-dlp.exe");
+    private string RutaYtDlp => Path.Combine(_settings.ToolsPath, "yt-dlp.exe");
 
-    public async Task<ResultadoMetadatos> ObtenerFechaAsync(string url, CancellationToken ct)
+    public async Task<MetadataResult> GetDateAsync(string url, CancellationToken ct)
     {
         var huboFalloTransitorio = false;
 
@@ -61,19 +61,19 @@ public partial class MetadataExtractor : IMetadataExtractor
         if (File.Exists(RutaYtDlp))
         {
             var (fecha, fallo) = await IntentarYtDlpAsync(url, ct);
-            if (fecha is not null) return ResultadoMetadatos.Ok(fecha.Value, "yt-dlp");
+            if (fecha is not null) return MetadataResult.Ok(fecha.Value, "yt-dlp");
             huboFalloTransitorio |= fallo;
         }
 
         // ── Vía 2: Open Graph / JSON-LD ──
         {
             var (fecha, fallo) = await IntentarOpenGraphAsync(url, ct);
-            if (fecha is not null) return ResultadoMetadatos.Ok(fecha.Value, "opengraph");
+            if (fecha is not null) return MetadataResult.Ok(fecha.Value, "opengraph");
             huboFalloTransitorio |= fallo;
         }
 
         // Si ninguna vía dio fecha: distinguir "no hay" de "falló la red"
-        return huboFalloTransitorio ? ResultadoMetadatos.Fallo : ResultadoMetadatos.SinFecha;
+        return huboFalloTransitorio ? MetadataResult.Fallo : MetadataResult.WithoutDate;
     }
 
     /// <summary>Devuelve (fecha, huboFalloTransitorio). fecha null = no encontrada.</summary>

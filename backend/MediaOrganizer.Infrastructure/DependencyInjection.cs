@@ -25,7 +25,7 @@ public static class DependencyInjection
         // hace que las peticiones siguientes ya abran la BD nueva — cambio de
         // biblioteca en caliente, sin reiniciar el backend.
         services.AddDbContext<AppDbContext>((sp, options) =>
-            options.UseSqlite(sp.GetRequiredService<IEspacioRegistro>().ConnectionStringActual));
+            options.UseSqlite(sp.GetRequiredService<IWorkspaceRegistry>().CurrentConnectionString));
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
@@ -37,8 +37,8 @@ public static class DependencyInjection
         services.AddSingleton<IMetadataExtractor, MetadataExtractor>(); // v1.3: fecha de publicación
 
         // v1.5: registro de espacios (espacios.json) + migrador del activo
-        services.AddSingleton<IEspacioRegistro, EspacioRegistroJson>();
-        services.AddSingleton<IMigradorBd, MigradorBd>();
+        services.AddSingleton<IWorkspaceRegistry, JsonWorkspaceRegistry>();
+        services.AddSingleton<IDbMigrator, DbMigrator>();
 
         return services;
     }
