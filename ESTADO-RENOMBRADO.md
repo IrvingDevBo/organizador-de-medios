@@ -67,6 +67,14 @@ Tipos, servicios, hooks, componentes, rutas (`/library`, `/categories`,
 ### 5. Variables locales del backend → inglés
 Pasada manual, ~460 apariciones. Comentarios y textos de UI intactos.
 
+### 6. Nombres de archivo del backend → inglés
+`CategoriaDtos.cs`→`CategoryDtos.cs`, `FechaDtos.cs`→`DateDtos.cs`,
+`DescargaDtos.cs`→`DownloadDtos.cs`, `ConfiguracionDtos.cs`→`SettingsDtos.cs`,
+`EtiquetaDtos.cs`→`TagDtos.cs`, `EspacioDtos.cs`→`WorkspaceDtos.cs`,
+`EspaciosSettings.cs`→`WorkspacesSettings.cs` (este ni coincidía con el nombre
+de su clase, que es la convención de C#). En C# el nombre del archivo no afecta
+a la compilación: el código se organiza por *namespaces*, no por rutas.
+
 ---
 
 ## ❌ Lo que falta
@@ -78,10 +86,7 @@ código en inglés. Al terminarlo, **borrar este archivo**.
 
 Material que este renombrado aportó a la documentación:
 - **Decisiones de alcance** (para el apéndice de CONCEPTOS): migración a mano
-  vs. scaffolding; nombres de archivo del **backend** que siguen en español
-  (`CategoriaDtos.cs`, `EspacioDtos.cs`, `ConfiguracionDtos.cs`, `DescargaDtos.cs`,
-  `EtiquetaDtos.cs`, `FechaDtos.cs`) — el frontend sí se renombró entero;
-  `organizador_token` se conserva (nombre del producto, no código).
+  vs. scaffolding; `organizador_token` se conserva (nombre del producto, no código).
 - **Bugs instructivos** (para COMANDOS) — ver abajo.
 
 ---
