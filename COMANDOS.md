@@ -27,6 +27,7 @@ Incluye a propósito algunos comandos que **fallaron**, porque el error y su cor
 - [🆕 Fase 10 — Feature v1.3 (fecha de publicación)](#fase-10--feature-v13-fecha-de-publicación)
 - [🆕 Fase 11 — Feature v1.4 (inbox recursivo, papelera propia)](#fase-11--feature-v14-inbox-recursivo-papelera-propia)
 - [🆕 Fase 12 — Feature v1.5 (espacios de trabajo)](#fase-12--feature-v15-espacios-de-trabajo)
+- [🆕 Fase 13 — Feature v1.8 (categorías-icono y clasificación rápida)](#fase-13--feature-v18-categorías-icono-y-clasificación-rápida)
 - [🔤 Fase 14 — v1.10 renombrado ES → EN](#fase-14--v110-renombrado-es--en)
 - [Comandos de utilidad y limpieza](#comandos-de-utilidad-y-limpieza)
 - [Tabla resumen de comandos](#tabla-resumen-de-comandos)
@@ -664,6 +665,7 @@ New-Item -ItemType File -Path iniciar.bat   # (ejemplo del tipo de utilidades)
 | `dotnet new tool-manifest` | Registrar herramientas locales del proyecto |
 | `dotnet tool install dotnet-ef --version 8.0.11` | Instalar EF Core Tools |
 | `dotnet ef migrations add <nombre>` | Generar una migración (plano del esquema) |
+| `dotnet ef migrations script <desde> <hasta> -o archivo.sql` | Generar el SQL de la migración (para revisarlo o desplegar) |
 | `dotnet ef database update` | Aplicar migraciones a la BD |
 | `npm create vite@latest <carpeta> -- --template react-ts` | Generar proyecto React+TS |
 | `npm install` | Instalar dependencias del `package.json` |
