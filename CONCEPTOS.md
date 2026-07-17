@@ -218,6 +218,8 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 
 **Por qué.** Evita strings mágicos (`Configuration["Jwt:Key"]`) repartidos por el código; los parámetros del token viven en una clase con nombres y tipos.
 
+> ⚠️ **La trampa que esconde (encontrada en v1.10, ver §41):** el binding funciona **por nombre de propiedad**. Si renombras una propiedad del Options y no migras la clave del JSON, el binding cae al default **en silencio**. Es exactamente lo que había pasado con `Jwt:ExpiracionHoras` → `ExpirationHours`.
+
 ---
 
 ## 12. Interfaces como contratos
@@ -244,6 +246,8 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 
 **Cómo usarlo.** Cambias una entidad → `dotnet ef migrations add MiCambio --project MediaOrganizer.Infrastructure --startup-project MediaOrganizer.API` → reinicia la API (aplica sola la migración). Configuración del modelo: siempre en `OnModelCreating` (Fluent API), no con atributos, para mantener Domain limpio.
 
+> ⚠️ **Dos trampas que destapó v1.10 (§41):** (1) una tabla toma su nombre del **`DbSet`**, no del tipo — la tabla de `MediaItem` es `Items`; (2) ante un renombrado, el scaffolding genera `DropTable`+`CreateTable` y **borra los datos**.
+
 ---
 
 ## 14. JWT (JSON Web Tokens)
@@ -260,6 +264,8 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 
 **Cómo usarlo.** Login → guardas el `token` → lo mandas en `Authorization: Bearer <token>`. En Swagger, botón **Authorize**. La clave de firma vive en appsettings.json — en producción real iría en un secreto de entorno, nunca en el repo.
 
+> Desde v1.5 el token lleva además un claim **`workspace`** (renombrado desde `espacio` en v1.10): un token de un espacio es rechazado en otro (§37).
+
 ---
 
 ## 15. Hashing de contraseñas (PBKDF2)
@@ -269,6 +275,8 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 **Dónde.** [Pbkdf2PasswordHasher.cs](backend/MediaOrganizer.Infrastructure/Services/Pbkdf2PasswordHasher.cs) — usa solo APIs nativas de .NET (`Rfc2898DeriveBytes`), sin librerías externas. Formato almacenado: `iteraciones.sal.hash`.
 
 **Por qué.** La sal única anula las rainbow tables; las iteraciones encarecen la fuerza bruta; la comparación con `CryptographicOperations.FixedTimeEquals` evita *timing attacks*. Detalle extra en [AuthService.cs](backend/MediaOrganizer.Application/Services/AuthService.cs): el login falla con el mismo mensaje genérico exista o no el email (anti-enumeración de usuarios).
+
+> **Un detalle de v1.10 que vale anotar (§41.4):** lo que se guarda es el **valor** `100000`, no el nombre de la constante `Iterations`. Por eso renombrarla **no** invalida las contraseñas existentes. Saber qué se guarda —un valor o un nombre— es la diferencia entre un renombrado seguro y una migración de datos.
 
 ---
 
@@ -298,6 +306,8 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 
 **Dónde.** [MediaController.cs](backend/MediaOrganizer.API/Controllers/MediaController.cs): `PhysicalFile(ruta, contentType, enableRangeProcessing: true)` — ASP.NET Core resuelve los ranges, ETags y el streaming desde disco sin cargar el archivo en RAM. El player del frontend es el `<video controls>` nativo de HTML5 ([MediaPreview.tsx](frontend/src/components/MediaPreview.tsx)).
 
+> Desde v1.7 el stream se abre a mano en vez de usar `PhysicalFile`, para compartir el permiso de renombrado — ver §39.
+
 ---
 
 ## 19. Microsoft.VisualBasic — papelera de Windows
@@ -309,6 +319,8 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 **Por qué se eligió (decisión consultada).** El PRD exige que eliminar **nunca** sea permanente (RF-13 y sección 9): `File.Delete` borra para siempre. Las alternativas eran P/Invoke manual a `SHFileOperation` (código interop frágil de escribir a mano) o esta API administrada oficial. Se eligió la API oficial: una línea, mantenida por Microsoft. El costo es atar el backend a Windows — aceptable porque el PRD define la app como local para una PC Windows.
 
 **Cómo usarla.** `RecycleOption.SendToRecycleBin` es la clave; con `DeletePermanently` sería un borrado normal. `UIOption.OnlyErrorDialogs` evita el diálogo de confirmación de Windows (la confirmación ya la pide nuestra UI).
+
+> Desde v1.4, eliminar un item ya no usa esto: mueve el archivo a la carpeta "Para eliminar" propia de la app. Esta API se conserva para el botón "Vaciar" (§36).
 
 ---
 
@@ -400,6 +412,8 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 
 **Por qué.** Si el backend cambia un DTO, actualizas `types.ts` y el compilador señala **todos** los componentes afectados antes de ejecutar nada.
 
+> ⚠️ **Pero el espejo no es automático (§41):** la serialización JSON liga **por nombre**. TypeScript comprueba que el frontend sea coherente con `types.ts`, no que `types.ts` lo sea con el backend. En v1.10 el contrato estaba mitad en español y nada se quejó.
+
 ---
 
 ## 27. Mantine — librería de componentes UI
@@ -457,6 +471,8 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 **Qué es.** API de reconocimiento de voz **incluida en el navegador** (`SpeechRecognition`/`webkitSpeechRecognition` en Chrome y Edge): se configura idioma (`es-ES`), se reciben transcripciones por eventos y no requiere **ninguna librería ni clave de API**.
 
 **Dónde.** [DescriptionInput.tsx](frontend/src/components/DescriptionInput.tsx): botón 🎤, acumulación de resultados finales, y el **post-procesado del PRD** (RF-F04): la regex `/(hashtag|etiqueta)\s+(palabra)/` convierte lo dictado *"...hashtag receta"* en `#receta`. Se aceptan ambas palabras disparadoras (decisión sobre la pregunta abierta 1 del PRD: soportar las dos no cuesta nada).
+
+> 🔤 Esas dos palabras disparadoras siguen **en español** incluso tras v1.10: son lo que el usuario *pronuncia*, no código.
 
 **Limitación honesta (documentada también en el README):** en Chrome el audio se procesa en servidores de Google → el dictado **requiere internet**. Es la única excepción al principio local-first del proyecto; se aceptó porque la alternativa (modelo de voz local) exigiría dependencias enormes. Si no hay soporte (Firefox), el botón queda deshabilitado con aviso — *degradación elegante*.
 
@@ -571,6 +587,8 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 
 **El marcador de carpetas (RF-E09).** Un espacio no puede ver las BDs de los otros, así que la validación "esta carpeta ya la usa otro espacio" se hace con un archivo `.organizador-espacio` escrito dentro del inbox/organizado al guardar configuración ([SettingsService.cs](backend/MediaOrganizer.Application/Services/SettingsService.cs)): si el marcador nombra a otro espacio → 409 con el dueño y una sugerencia; el frontend ofrece "continuar de todos modos" reenviando con la confirmación puesta (dos requests, patrón advertir-confirmar). El escaneo del inbox excluye el marcador.
 
+> ⚠️ **Lo que reveló v1.10 aquí (§41):** `espacios.json` se lee **por nombre de propiedad**. Renombrar las propiedades C# sin migrar el archivo habría hecho que el registro cayera al *seed* — **perdiendo el espacio "videos"**.
+
 ---
 
 ## 38. Re-renders en React: React.memo y ventana de renderizado
@@ -628,21 +646,21 @@ y servirlo con `File(stream, contentType, enableRangeProcessing: true)` — que 
 
 **Persistir en localStorage con hooks.** El patrón: leer el valor inicial en el *initializer* de `useState` (una función, para leerlo solo una vez) y escribirlo con un `useEffect` que depende de ese estado:
 ```tsx
-const [rapida, setRapida] = useState(() => localStorage.getItem('clasif_rapida') === '1');
-useEffect(() => { localStorage.setItem('clasif_rapida', rapida ? '1' : '0'); }, [rapida]);
+const [quick, setQuick] = useState(() => localStorage.getItem('classify_quick') === '1');
+useEffect(() => { localStorage.setItem('classify_quick', quick ? '1' : '0'); }, [quick]);
 ```
 
 **Estado derivado, no duplicado.** El orden de los botones NO se guarda como una segunda lista en el estado (eso obligaría a re-sincronizarla cada vez que cambian las categorías o el criterio). Se **deriva** con `useMemo` de las dos fuentes de verdad (las categorías y el criterio de orden):
 ```tsx
-const categoriasOrdenadas = useMemo(() => {
-  const copia = [...categorias];
-  copia.sort(orden === 'masusadas' ? ... : (a,b) => a.nombre.localeCompare(b.nombre));
-  return copia;
-}, [categorias, orden]);
+const sortedCategories = useMemo(() => {
+  const copy = [...categories];
+  copy.sort(order === 'mostused' ? ... : (a, b) => a.name.localeCompare(b.name));
+  return copy;
+}, [categories, order]);
 ```
 `useMemo` recalcula solo cuando cambia una dependencia; entre renders idénticos devuelve la misma lista (evita reordenar en cada tecleo). Regla general: **si un valor se puede calcular de otros que ya tienes, derívalo — no lo guardes en un estado paralelo** (una copia que se desincroniza es una fuente de bugs).
 
-**La lógica del modo rápido, en una línea legible.** `const rapidaActiva = rapida && esVideo;` concentra la regla del PRD (el modo solo aplica a videos, RF-IC05/06) en un solo valor derivado que gobierna todo: si el toggle se puede editar, si el clic en la categoría clasifica o solo selecciona, y si se muestra el botón grande de Clasificar. Un concepto del dominio → un nombre → usado en varios lugares, en vez de repetir `rapida && actual?.tipo === 'video'` esparcido.
+**La lógica del modo rápido, en una línea legible.** `const quickActive = quick && isVideo;` concentra la regla del PRD (el modo solo aplica a videos, RF-IC05/06) en un solo valor derivado que gobierna todo: si el toggle se puede editar, si el clic en la categoría clasifica o solo selecciona, y si se muestra el botón grande de Clasificar. Un concepto del dominio → un nombre → usado en varios lugares, en vez de repetir `quick && current?.type === 'video'` esparcido.
 
 ---
 
