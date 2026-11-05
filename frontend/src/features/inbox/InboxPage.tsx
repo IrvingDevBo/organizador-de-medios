@@ -13,6 +13,8 @@ import { convertToVideo } from '../../lib/itemsApi';
 import { useVideoDownload } from '../../lib/useVideoDownload';
 import { useCategories } from '../categories/useCategories';
 import * as service from './inboxService';
+import { ItemHeaderBar } from './ItemHeaderBar';
+import { LinkPreviewPanel } from './LinkPreviewPanel';
 import { useInbox } from './useInbox';
 
 const ICON: Record<string, string> = { link: '🔗', video: '🎬', image: '🖼️', file: '📄' };
@@ -205,6 +207,12 @@ export function InboxPage() {
         <Grid.Col span={{ base: 12, md: 8 }}>
           <Card withBorder padding="md">
             <Stack>
+              {/* v1.11 (A1/A4, B1): barra única encima del visor, igual para
+                  los tres tipos y en los dos modos de clasificación. */}
+              {current && (
+                <ItemHeaderBar item={current} onRemove={() => void remove()} disabled={busy} />
+              )}
+
               {isLinkWithVideo ? (
                 // RF-L03: la vista del link se reemplaza por el reproductor
                 // del archivo elegido, para verificar que es el correcto.
@@ -238,6 +246,23 @@ export function InboxPage() {
                 </Text>
               )}
 
+              {/* v1.11 (C1) — Preview automática del link. No se muestra si ya
+                  se adjuntó un video: entonces el visor ES el video y lo que
+                  hay que verificar es el archivo, no el link de origen.
+                  La `key` fuerza un componente nuevo por item: sin ella, React
+                  reutilizaría el mismo y se vería la preview del link anterior
+                  mientras carga la del actual.
+
+                  Va prefijada ("preview-…") y no el id pelado: MediaPreview,
+                  su HERMANO en este mismo Stack, ya usa key={current.id}, y
+                  dos hermanos con la misma key son un error de React (la
+                  consola lo gritó al navegar el inbox: "two children with the
+                  same key"). Las keys solo tienen que ser únicas ENTRE
+                  HERMANOS, y estos dos lo son. */}
+              {current?.type === 'link' && !isLinkWithVideo && (
+                <LinkPreviewPanel key={`preview-${current.id}`} itemId={current.id} />
+              )}
+
               {/* v1.9 — categorías en horizontal BAJO el video (optimiza el
                   recorrido ojo→mouse: ves el contenido y tocas justo abajo).
                   El Group con wrap se acomoda solo al ancho de la pantalla. */}
@@ -264,32 +289,20 @@ export function InboxPage() {
                       </div>
                     </Tooltip>
                   </Group>
-                  <Group gap="xs" wrap="nowrap">
-                    {categories.length > 1 && (
-                      <SegmentedControl
-                        size="xs"
-                        value={order}
-                        onChange={(v) => setOrder(v as 'alphabetical' | 'mostused')}
-                        data={[
-                          { value: 'alphabetical', label: 'A-Z' },
-                          { value: 'mostused', label: 'Más usadas' },
-                        ]}
-                      />
-                    )}
-                    {/* v1.9: en modo rápido, Eliminar también vive junto al
-                        video — clasificar o descartar sin viajar al panel */}
-                    {quickActive && (
-                      <Button
-                        size="xs"
-                        color="red"
-                        variant="light"
-                        onClick={() => void remove()}
-                        disabled={busy}
-                      >
-                        🗑 Eliminar
-                      </Button>
-                    )}
-                  </Group>
+                  {/* v1.11: el Eliminar que la v1.9 puso aquí para el modo
+                      rápido se fue a la barra de arriba, que ya está siempre
+                      visible en todos los tipos y modos (A1/A4). */}
+                  {categories.length > 1 && (
+                    <SegmentedControl
+                      size="xs"
+                      value={order}
+                      onChange={(v) => setOrder(v as 'alphabetical' | 'mostused')}
+                      data={[
+                        { value: 'alphabetical', label: 'A-Z' },
+                        { value: 'mostused', label: 'Más usadas' },
+                      ]}
+                    />
+                  )}
                 </Group>
                 {categories.length === 0 ? (
                   <Text c="dimmed" fz="sm">
@@ -434,13 +447,8 @@ export function InboxPage() {
                   </Button>
                 )}
               </Group>
-              {/* v1.9: en modo rápido, Eliminar vive junto al video (arriba);
-                  aquí solo en modo normal para no duplicarlo. */}
-              {!quickActive && (
-                <Button color="red" variant="light" onClick={() => void remove()} disabled={busy}>
-                  🗑 Eliminar
-                </Button>
-              )}
+              {/* v1.11: Eliminar se mudó a la barra encima del visor (A1).
+                  Estaba aquí abajo, lejos del contenido que se está mirando. */}
             </Stack>
           </Card>
         </Grid.Col>

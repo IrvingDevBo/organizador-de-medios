@@ -1,9 +1,11 @@
+using MediaOrganizer.Application.Common;
 using MediaOrganizer.Application.Interfaces;
 using MediaOrganizer.Domain.Interfaces;
 using MediaOrganizer.Infrastructure.Persistence;
 using MediaOrganizer.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace MediaOrganizer.Infrastructure;
 
@@ -34,7 +36,19 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddSingleton<IVideoDownloader, YtDlpDownloader>(); // v1.2: motor yt-dlp
+        services.AddSingleton<OpenGraphReader>(); // v1.3/v1.11: lector de meta-tags compartido
         services.AddSingleton<IMetadataExtractor, MetadataExtractor>(); // v1.3: fecha de publicación
+
+        // v1.11 — PRD "Previsualización de links". El DECORADOR se arma a
+        // mano: el contenedor nativo de .NET no tiene registro de decoradores
+        // (Scrutor sí, pero sería una librería nueva para tres líneas).
+        // Quien pida ILinkPreviewFetcher recibe el CACHÉ, que por dentro
+        // envuelve al que consulta de verdad. Para quitar el caché basta con
+        // registrar LinkPreviewFetcher directamente.
+        services.AddSingleton<LinkPreviewFetcher>();
+        services.AddSingleton<ILinkPreviewFetcher>(sp => new CachedLinkPreviewFetcher(
+            sp.GetRequiredService<LinkPreviewFetcher>(),
+            sp.GetRequiredService<IOptions<DownloadSettings>>()));
 
         // v1.5: registro de espacios (espacios.json) + migrador del activo
         services.AddSingleton<IWorkspaceRegistry, JsonWorkspaceRegistry>();

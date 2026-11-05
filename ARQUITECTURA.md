@@ -684,6 +684,69 @@ nombre, no por tipo**. El compilador no las ve. Cada una fue un bug potencial:
 
 ---
 
+## 16. Cambios v1.11 — un decorador, y la extracción de lo que ya existía
+
+*Sección agregada al implementar el PRD "Previsualización de links y layout del visor". Aditiva.*
+
+La v1.11 no agregó capas ni migraciones. Lo arquitectónicamente interesante es
+que **buena parte del trabajo fue mover código que ya existía**, no escribirlo.
+
+```mermaid
+flowchart TB
+    subgraph Extraido["Extraído de clases viejas (misma lógica, nueva casa)"]
+        CLS["YtDlpErrorClassifier<br/>(era privado en YtDlpDownloader, v1.2)"]
+        OGR["OpenGraphReader<br/>(era privado en MetadataExtractor, v1.3)"]
+    end
+    subgraph Nuevo["Lo genuinamente nuevo"]
+        MAP["LinkPreviewMapper<br/>(política pura: qué badge merece cada fallo)"]
+        SVC["LinkPreviewService<br/>(caso de uso)"]
+        FET["LinkPreviewFetcher<br/>(orquesta yt-dlp → Open Graph)"]
+        CACHE["CachedLinkPreviewFetcher<br/>(DECORADOR)"]
+    end
+    DL["YtDlpDownloader (v1.2)"] --> CLS
+    MX["MetadataExtractor (v1.3)"] --> OGR
+    FET --> CLS
+    FET --> OGR
+    FET --> MAP
+    CACHE -.envuelve.-> FET
+    SVC --> CACHE
+```
+
+**El decorador es la pieza nueva de vocabulario.** `CachedLinkPreviewFetcher`
+implementa `ILinkPreviewFetcher` **y** envuelve otro `ILinkPreviewFetcher`.
+`LinkPreviewService` pide la interfaz y no sabe si la respuesta vino de la red o
+de un diccionario en memoria. Consecuencia práctica: `LinkPreviewFetcher` no
+tiene ni una línea de caché, y **quitar el caché es borrar una línea del
+registro de DI** — no editar el servicio que consulta.
+
+**Por qué extraer y no copiar.** La preview necesitaba dos cosas que ya
+existían enterradas como métodos privados: la tabla de errores de yt-dlp
+(v1.2) y el GET de meta-tags (v1.3). Copiarlas habría creado dos verdades que
+divergen a la primera plataforma que cambie un mensaje. Al extraerlas, los
+consumidores viejos siguen funcionando igual y el nuevo comparte la misma
+tabla. Esto es lo que significa en la práctica la instrucción del PRD de
+"reutilizar la infraestructura existente, NO reconstruir".
+
+**Dónde encajó cada pieza** (las capas de siempre, sin excepciones):
+
+| Capa | Qué se agregó |
+|---|---|
+| `Domain` | **nada** — no hubo entidad ni esquema nuevo |
+| `Application` | `LinkPreviewMapper`, `YtDlpErrorClassifier` (puros), `ILinkPreviewFetcher`, `LinkPreviewService`, `LinkPreviewDto` |
+| `Infrastructure` | `LinkPreviewFetcher`, `CachedLinkPreviewFetcher`, `OpenGraphReader` |
+| `API` | un endpoint en `LinksController` |
+| Frontend | `ItemHeaderBar`, `LinkPreviewPanel`, `useLinkPreview`, `linkPreviewService` |
+
+**Que `Domain` quede vacío en esta tabla es la señal de que la decisión de no
+persistir fue coherente:** un feature entero sin tocar el modelo de datos.
+
+**La cancelación atraviesa las cuatro capas**, encadenada: el `AbortController`
+del hook → el `CancellationToken` de la acción → el `CreateLinkedTokenSource`
+del caso de uso (que le suma el timeout de 15 s) → el `Kill(entireProcessTree)`
+del proceso yt-dlp. Cada capa agrega su motivo de corte sin conocer los otros.
+
+---
+
 ## Resumen para estudiar
 
 - **Tipo de arquitectura global:** monolito modular (un backend) + SPA desacoplada. **No** microservicios, y eso es lo correcto para una app local-first monousuario.

@@ -31,3 +31,21 @@ public record SkippedLinkDto(string Url, string Reason, int ItemId);
 public record DuplicatesPreviewDto(int Groups, int ToRemove);
 
 public record DuplicatesCleanupDto(int Groups, int Removed, int DataMoved);
+
+/// <summary>
+/// v1.11 (PRD "Previsualización de links", sub-fase C): lo que se ve de un
+/// link sin abrirlo. NO se persiste (decisión v1.11): se calcula al vuelo y
+/// se cachea en memoria. Persistirlo daría información vieja — la
+/// disponibilidad caduca sola, sin avisar.
+/// </summary>
+/// <param name="Availability">"available" | "unavailable" | "login_required" | "unknown"</param>
+/// <param name="UnavailableReason">Nombre de DownloadErrorType cuando aplique; si no, null.</param>
+/// <param name="Source">"ytdlp" | "opengraph" | "none" — de dónde salieron los metadatos.</param>
+public record LinkPreviewDto(
+    string Availability,
+    string? UnavailableReason,
+    string Source,
+    string? Title,
+    string? ThumbnailUrl,
+    int? DurationSeconds,
+    string? Channel);

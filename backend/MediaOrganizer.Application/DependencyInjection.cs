@@ -35,6 +35,10 @@ public static class DependencyInjection
 
         services.AddScoped<ITrashService, TrashService>(); // v1.4
 
+        // v1.11: preview de links. Scoped (lee un item por request); el caché
+        // que hay detrás es Singleton y sobrevive a la petición.
+        services.AddScoped<ILinkPreviewService, LinkPreviewService>();
+
         // v1.5: orquestador de espacios de trabajo (singleton: coordina
         // registro + migraciones + bloqueo por operaciones en curso)
         services.AddSingleton<IWorkspacesService, WorkspacesService>();

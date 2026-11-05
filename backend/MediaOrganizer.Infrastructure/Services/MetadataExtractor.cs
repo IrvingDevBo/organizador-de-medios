@@ -20,35 +20,20 @@ namespace MediaOrganizer.Infrastructure.Services;
 /// El resultado se tipifica (Fetched/WithoutDate/Failed) para no reintentar a
 /// ciegas los que definitivamente no tienen fecha (RF-FP07).
 /// </summary>
-public partial class MetadataExtractor : IMetadataExtractor
+public class MetadataExtractor : IMetadataExtractor
 {
     private readonly DownloadSettings _settings;
 
-    // HttpClient estático y reutilizado: crear uno por request agota los
-    // sockets del sistema (patrón recomendado por .NET). El User-Agent evita
-    // que algunos sitios rechacen la petición.
-    private static readonly HttpClient Http = CreateHttpClient();
+    // v1.11: el GET al HTML y las regex de meta-tags se mudaron a
+    // OpenGraphReader, compartido con la preview de links — que necesita del
+    // mismo HTML el título y la miniatura. Aquí solo queda lo propio de este
+    // caso de uso: quedarse con la fecha e interpretarla.
+    private readonly OpenGraphReader _openGraph;
 
-    private static HttpClient CreateHttpClient()
-    {
-        var http = new HttpClient();
-        http.DefaultRequestHeaders.UserAgent.ParseAdd(
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) OrganizadorMedios/1.3");
-        return http;
-    }
-
-    [GeneratedRegex(@"<meta[^>]+property=[""']article:published_time[""'][^>]+content=[""']([^""']+)[""']", RegexOptions.IgnoreCase)]
-    private static partial Regex OgDateRegex();
-
-    [GeneratedRegex(@"<meta[^>]+content=[""']([^""']+)[""'][^>]+property=[""']article:published_time[""']", RegexOptions.IgnoreCase)]
-    private static partial Regex OgDateReversedRegex();
-
-    [GeneratedRegex(@"""datePublished""\s*:\s*""([^""]+)""", RegexOptions.IgnoreCase)]
-    private static partial Regex JsonLdDateRegex();
-
-    public MetadataExtractor(IOptions<DownloadSettings> settings)
+    public MetadataExtractor(IOptions<DownloadSettings> settings, OpenGraphReader openGraph)
     {
         _settings = settings.Value;
+        _openGraph = openGraph;
     }
 
     private string YtDlpPath => Path.Combine(_settings.ToolsPath, "yt-dlp.exe");
@@ -153,37 +138,16 @@ public partial class MetadataExtractor : IMetadataExtractor
 
     private async Task<(DateTime? Date, bool Failed)> TryOpenGraphAsync(string url, CancellationToken ct)
     {
-        try
-        {
-            using var resp = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
-            if (!resp.IsSuccessStatusCode) return (null, false);
+        // El lector ya distingue "falló la red" (reintentable) de "respondió
+        // pero no hay fecha" (definitivo), que es la distinción que sostiene
+        // RF-FP07: no reintentar a ciegas.
+        var og = await _openGraph.ReadAsync(url, ct);
 
-            var contentType = resp.Content.Headers.ContentType?.MediaType ?? "";
-            if (!contentType.Contains("html", StringComparison.OrdinalIgnoreCase)) return (null, false);
-
-            var html = await resp.Content.ReadAsStringAsync(ct);
-
-            var m = OgDateRegex().Match(html);
-            if (!m.Success) m = OgDateReversedRegex().Match(html);
-            if (!m.Success) m = JsonLdDateRegex().Match(html);
-
-            if (m.Success && DateTime.TryParse(m.Groups[1].Value, CultureInfo.InvariantCulture,
+        if (og.PublishedDateRaw is not null &&
+            DateTime.TryParse(og.PublishedDateRaw, CultureInfo.InvariantCulture,
                 DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var date))
-                return (date, false);
+            return (date, false);
 
-            return (null, false);
-        }
-        catch (OperationCanceledException)
-        {
-            return (null, true); // timeout → reintentable
-        }
-        catch (HttpRequestException)
-        {
-            return (null, true); // red caída → reintentable
-        }
-        catch
-        {
-            return (null, false);
-        }
+        return (null, og.TransientFailure);
     }
 }

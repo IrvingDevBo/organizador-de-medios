@@ -758,6 +758,101 @@ y filtrar después. Buscar lo que esperas encontrar solo confirma tus sospechas.
 
 ---
 
+## 42. Previsualizar sin abrir: decorador, política pura y honestidad del dato
+
+**Qué feature es.** v1.11: al mostrarse un link en el inbox, la app consulta
+sola qué hay del otro lado — miniatura, título, duración, canal — y si el
+contenido sigue vivo. El usuario deja de abrir links para descubrir que están
+muertos.
+
+### 42.1 El patrón DECORADOR (y por qué el caché no va dentro del servicio)
+
+**Qué es.** Una clase que **implementa la misma interfaz** que otra y a la vez
+**la envuelve**, añadiendo comportamiento sin modificarla.
+
+**Dónde.** [CachedLinkPreviewFetcher.cs](backend/MediaOrganizer.Infrastructure/Services/CachedLinkPreviewFetcher.cs)
+implementa `ILinkPreviewFetcher` y recibe otro `ILinkPreviewFetcher` en el
+constructor. Quien pide la interfaz recibe el caché; el caché consulta su
+diccionario y, si no hay nada, delega en el de verdad.
+
+**Por qué así y no un `if` dentro de `LinkPreviewFetcher`.** Son dos
+responsabilidades que cambian por motivos distintos: *cómo se consulta un
+sitio* y *cuánto vale recordar la respuesta*. Separadas, `LinkPreviewFetcher`
+no tiene una sola línea de caché, y quitar el caché es borrar una línea del
+registro de DI. Es la "O" de SOLID en su forma más concreta: se extendió el
+comportamiento sin modificar la clase existente.
+
+**El registro, a mano** ([DependencyInjection.cs](backend/MediaOrganizer.Infrastructure/DependencyInjection.cs)):
+el contenedor nativo de .NET no sabe registrar decoradores, así que la fábrica
+se escribe explícita. Scrutor lo haría en una línea, pero sería una librería
+nueva para tres líneas de código — la regla del proyecto es la herramienta más
+simple que cumpla.
+
+### 42.2 La política pura, otra vez (y por qué se movió una tabla de v1.2)
+
+`LinkPreviewMapper` y `YtDlpErrorClassifier` no tocan red, disco ni BD: entra
+un enum o un string, sale un veredicto. Se prueban sin yt-dlp instalado.
+
+Lo interesante es de dónde salió `YtDlpErrorClassifier`: la tabla que traduce
+los errores de yt-dlp **ya existía** desde v1.2, dentro de `YtDlpDownloader`.
+La preview necesitaba exactamente la misma tabla. Copiarla habría dado dos
+listas que divergen a la primera plataforma que cambie su mensaje de error, y
+"privado" se leería distinto según quién preguntara. Se extrajo a Application y
+ahora tiene dos consumidores. Lo mismo con `OpenGraphReader`, extraído de
+`MetadataExtractor` (v1.3) porque la preview necesita del **mismo HTML** el
+título y la miniatura, no solo la fecha.
+
+> **La lección:** cuando un feature nuevo necesita algo que ya existe enterrado
+> en una clase vieja, la respuesta casi nunca es copiarlo. El PRD lo pedía
+> explícitamente ("infraestructura existente que este PRD reutiliza, NO
+> reconstruir"), y así se ve en la práctica.
+
+### 42.3 Un dato honesto vale más que un dato completo
+
+La decisión de diseño más importante de esta fase no es técnica. La pregunta
+del usuario al revisar el inbox es **"¿este link sigue vivo?"**, no "¿puedo
+descargarlo?". Son distintas, y confundirlas hace daño:
+
+- Un video con **DRM** (`NotAllowed`) no se puede descargar, pero el link abre
+  perfectamente. Marcarlo ⛔ haría que el usuario borrara un link sano.
+- Un fallo de **red** no dice nada del link, solo de la conexión.
+
+Por eso **solo `PrivateOrDeleted` gana el ⛔**, y todo lo dudoso cae en ❓. Ante
+la duda, no opinar: el usuario abre el link y decide, que es exactamente lo que
+hacía antes de este feature. Un ❓ honesto no le quita nada; un ⛔ falso le
+cuesta un link.
+
+El mismo criterio explica **por qué los ❓ no se cachean**: un "no pudimos
+saber" es justo el caso que el usuario querrá reintentar. Si se cacheara,
+«Reintentar» devolvería el mismo fallo guardado sin tocar la red — un botón que
+miente.
+
+### 42.4 Cancelar lo que ya no se está mirando
+
+La consulta tarda 2–5 s y el inbox se recorre rápido. Sin cancelación, avanzar
+por diez links dejaría diez procesos yt-dlp consultando sitios que ya nadie
+mira. Tres piezas encadenadas:
+
+1. **Frontend** ([useLinkPreview.ts](frontend/src/features/inbox/useLinkPreview.ts)):
+   la limpieza del `useEffect` llama `controller.abort()` al cambiar de item.
+   El flag `active` evita además la carrera clásica — dos respuestas lentas que
+   vuelven desordenadas y la vieja pisa a la nueva.
+2. **Controller**: `CancellationToken` como parámetro de acción; ASP.NET lo
+   cancela solo cuando el navegador aborta la llamada.
+3. **Application** ([LinkPreviewService.cs](backend/MediaOrganizer.Application/Services/LinkPreviewService.cs)):
+   `CreateLinkedTokenSource` combina ese token con el timeout de 15 s, y al
+   dispararse cualquiera de los dos se mata el proceso yt-dlp y su árbol.
+
+### 42.5 Cuando el código HTTP miente
+
+Ver [COMANDOS.md, bug 12](COMANDOS.md). Facebook responde **200** sirviendo su
+muro de login: 200 significa "te devolví una página", no "te devolví la página
+que pediste". La detección mira el título y es, admitidamente, una heurística
+frágil — registrada como tal en el snapshot para que nadie la descubra por
+sorpresa dentro de seis meses.
+
+---
+
 ## Apéndice: decisiones de alcance registradas
 
 | Decisión | Resolución |
@@ -797,3 +892,11 @@ y filtrar después. Buscar lo que esperas encontrar solo confirma tus sospechas.
 | **v1.10** — Palabras de dictado | `hashtag` y `etiqueta` siguen en español en `DICTATION_REGEX`: son lo que el usuario **pronuncia**, no código |
 | **v1.10** — Novedades históricas | Las secciones v1.1–v1.9 conservan los nombres de su época (son el registro de lo que pasó); el README trae la tabla de equivalencias |
 | **v1.10** — Documentación bilingüe | Un `.en.md` por documento (decidido por el usuario), asumiendo el riesgo de que dos copias diverjan — el mismo que la metodología advierte |
+| **v1.11** — Preview automática, no bajo demanda | Al mostrarse el link se consulta sola (propuesta del PRD aceptada). Alternativa: botón «Previsualizar». Se eligió automática por comodidad y es **explícitamente reversible**: si los 2–5 s molestan, se quita el disparo del `useEffect` y queda el botón (§42) |
+| **v1.11** — Metadatos de preview NO persistidos | Se muestran y se cachean solo en memoria; **sin migración**. Alternativa: columna/tabla nueva. Se descartó para no agrandar el esquema y porque la disponibilidad caduca rápido: persistirla daría información vieja con cara de dato fresco (§42) |
+| **v1.11** — Miniatura remota, no descargada | El `<img>` apunta a la URL del sitio. Alternativa: cachear en disco, descartada por tocar el disco del usuario y ocupar espacio para datos efímeros |
+| **v1.11** — yt-dlp primario, Open Graph respaldo | Un solo flujo cubre metadatos ricos (duración, canal) y disponibilidad, reutilizando `DownloadErrorType`. Alternativa descartada: player embebido (oEmbed/iframe), frágil por plataforma (solo YouTube es fiable) |
+| **v1.11** — Solo `PrivateOrDeleted` da ⛔ | La pregunta del usuario es "¿este link sigue vivo?", no "¿puedo descargarlo?". Un video con DRM no se descarga pero el link abre bien; marcarlo ⛔ haría borrar links sanos. Ante la duda, ❓ (§42) |
+| **v1.11** — Los ❓ no se cachean | Un "unknown" es justo lo que el usuario querrá reintentar; cachearlo haría que «Reintentar» devolviera el mismo fallo sin tocar la red — un botón que miente. Solo se cachean los veredictos concluyentes (§42) |
+| **v1.11** — Muro de login por heurística | Facebook/Instagram responden 200 sirviendo su pantalla de login, así que el código HTTP no basta y se mira el título. Es frágil por diseño y está documentado como tal en el snapshot (§42, bug 12) |
+| **v1.11** — Decorador de caché armado a mano | El contenedor nativo de .NET no registra decoradores; Scrutor lo haría en una línea pero es una librería nueva para tres líneas de fábrica. Se armó a mano en `AddInfrastructure` (§42) |

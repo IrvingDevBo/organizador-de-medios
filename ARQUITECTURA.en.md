@@ -686,6 +686,70 @@ flowchart LR
 
 ---
 
+## 16. v1.11 changes — a decorator, and extracting what already existed
+
+*Section added while implementing the "Link previews and viewer layout" PRD. Additive.*
+
+v1.11 added no layers and no migrations. The architecturally interesting part is
+that **much of the work was moving code that already existed**, not writing it.
+
+```mermaid
+flowchart TB
+    subgraph Extracted["Extracted from old classes (same logic, new home)"]
+        CLS["YtDlpErrorClassifier<br/>(was private in YtDlpDownloader, v1.2)"]
+        OGR["OpenGraphReader<br/>(was private in MetadataExtractor, v1.3)"]
+    end
+    subgraph New["Genuinely new"]
+        MAP["LinkPreviewMapper<br/>(pure policy: which badge each failure earns)"]
+        SVC["LinkPreviewService<br/>(use case)"]
+        FET["LinkPreviewFetcher<br/>(orchestrates yt-dlp → Open Graph)"]
+        CACHE["CachedLinkPreviewFetcher<br/>(DECORATOR)"]
+    end
+    DL["YtDlpDownloader (v1.2)"] --> CLS
+    MX["MetadataExtractor (v1.3)"] --> OGR
+    FET --> CLS
+    FET --> OGR
+    FET --> MAP
+    CACHE -.wraps.-> FET
+    SVC --> CACHE
+```
+
+**The decorator is the new piece of vocabulary.** `CachedLinkPreviewFetcher`
+implements `ILinkPreviewFetcher` **and** wraps another `ILinkPreviewFetcher`.
+`LinkPreviewService` asks for the interface and never knows whether the answer
+came from the network or from an in-memory dictionary. Practical consequence:
+`LinkPreviewFetcher` has not a single line of caching, and **removing the cache
+means deleting one line from the DI registration** — not editing the service
+that does the querying.
+
+**Why extract instead of copy.** The preview needed two things that already
+existed, buried as private methods: the yt-dlp error table (v1.2) and the
+meta-tag GET (v1.3). Copying them would have created two truths that drift apart
+the first time a platform changes a message. By extracting them, the old
+consumers keep working exactly as before and the new one shares the same table.
+This is what the PRD's instruction to "reuse existing infrastructure, do NOT
+rebuild" means in practice.
+
+**Where each piece landed** (the usual layers, no exceptions):
+
+| Layer | What was added |
+|---|---|
+| `Domain` | **nothing** — no new entity, no schema change |
+| `Application` | `LinkPreviewMapper`, `YtDlpErrorClassifier` (pure), `ILinkPreviewFetcher`, `LinkPreviewService`, `LinkPreviewDto` |
+| `Infrastructure` | `LinkPreviewFetcher`, `CachedLinkPreviewFetcher`, `OpenGraphReader` |
+| `API` | one endpoint in `LinksController` |
+| Frontend | `ItemHeaderBar`, `LinkPreviewPanel`, `useLinkPreview`, `linkPreviewService` |
+
+**`Domain` being empty in that table is the sign that the decision not to
+persist was coherent:** a whole feature without touching the data model.
+
+**Cancellation crosses all four layers**, chained: the hook's `AbortController`
+→ the action's `CancellationToken` → the use case's `CreateLinkedTokenSource`
+(which adds the 15 s timeout) → `Kill(entireProcessTree)` on the yt-dlp process.
+Each layer adds its own reason to stop without knowing about the others.
+
+---
+
 ## Summary for studying
 
 - **Global architecture type:** modular monolith (one backend) + a decoupled SPA. **Not** microservices, and that is the right call for a local-first single-user app.
@@ -694,3 +758,4 @@ flowchart LR
 - **Communication:** HTTP/JSON with DTOs, stateless JWT authentication (the token on every request via an interceptor), CORS to allow the frontend's origin.
 - **The thread running through the whole design:** every piece has **one single responsibility** and depends on **abstractions**, not details. That makes the system understandable, testable and easy to change piece by piece.
 - **And what v1.10 added to the lesson:** the couplings that hurt are the ones **by name** (schema, config, JSON, claims), because no compiler watches them.
+- **And what v1.11 added:** when a new feature needs something that already exists buried as a private method, **extract it, do not copy it** — and a decorator lets you add a whole capability (caching) without touching the class that does the work.

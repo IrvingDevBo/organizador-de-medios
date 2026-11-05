@@ -628,6 +628,124 @@ The initial sweep searched for a **word list** (`categoria`, `nombre`, `ruta`…
 
 ---
 
+## Phase 15 — v1.11 link previews and viewer layout
+
+A phase **without a migration**: preview metadata is not persisted. Startup was
+checked to report `No migrations were applied. The database is already up to
+date.`
+
+### 15.1 Exercising the new endpoint and measuring the cache
+
+```powershell
+$token = (Invoke-RestMethod -Uri "http://localhost:5058/api/auth/login" -Method Post `
+  -ContentType "application/json" `
+  -Body (@{ email="v111.preview@test.local"; password="contrasena-de-ejemplo" } | ConvertTo-Json)).token
+$H = @{ Authorization = "Bearer $token" }
+$sw = [System.Diagnostics.Stopwatch]::StartNew()
+Invoke-RestMethod -Uri "http://localhost:5058/api/links/2112/preview" -Headers $H
+$sw.Elapsed.TotalSeconds
+```
+
+> - The `Stopwatch` *is* the cache verification (RF-C6): the **first** call took
+>   4–5 s; the second, **2–124 ms**. Without measuring, "it is cached" is a
+>   belief.
+> - The three test links covered the three paths: a public YouTube video (yt-dlp
+>   ✅ with duration and channel), a made-up id (⛔ `PrivateOrDeleted`) and an MDN
+>   article (Open Graph fallback).
+
+### 15.2 Test data: generating the video and image with ffmpeg
+
+The real inbox is **2,002 links and zero files**, so "Delete above the viewer in
+all three types" and quick-classify mode could not be verified without
+material. It was generated with the ffmpeg already living in `tools/`:
+
+```powershell
+$ff = "D:\Organizador\tools\ffmpeg.exe"
+& $ff -y -f lavfi -i "color=c=teal:s=640x360:d=1" -frames:v 1 "D:\Medios\Inbox\[TEST] imagen v111.png"
+& $ff -y -f lavfi -i "testsrc=size=640x360:rate=15:duration=5" -f lavfi -i "sine=frequency=440:duration=5" `
+     -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "D:\Medios\Inbox\[TEST] video v111.mp4"
+```
+
+> - `-f lavfi` generates **synthetic** video/audio: no need to find a real file
+>   or copy anything of the user's.
+> - **PowerShell trap:** `Get-ChildItem -Filter "[TEST]*"` **finds nothing**.
+>   Square brackets are wildcards: `[TEST]` means "a character that is T, E or
+>   S". Use `-LiteralPath`, or escape with a backtick (`` "`[TEST`]*" ``). It
+>   looked like ffmpeg had failed while the files were perfectly created.
+> - Writing into `D:\Medios\` touches the user's disk: **authorization was asked
+>   for first**, and the files were deleted afterwards.
+
+### 15.3 Bug 12 — when the HTTP status lies (200 = login wall)
+
+With the user's **real** links, the first inbox item showed:
+
+```
+✅ DISPONIBLE
+Inicia sesión o regístrate para verlo
+```
+
+The badge contradicting itself, in the **most frequent** case of this inbox
+(most links are Facebook and Instagram).
+
+> - **Cause:** Facebook answers **HTTP 200** while serving its login screen. The
+>   mapping went by HTTP status, and 200 means "I returned you a page", not "I
+>   returned you the page you asked for".
+> - **Fix:** `LinkPreviewMapper.LooksLikeLoginWall(title)` — the **title** is
+>   inspected, and it must be short (≤120 characters) so a legitimate article
+>   about logging in is not flagged.
+> - **It is a heuristic and it is admitted as such** in the snapshot: if Facebook
+>   changes that wording, those links will read ✅ again until the phrase is added.
+> - **Lesson:** a 2xx status does not guarantee the content is the one requested.
+>   With platforms that do not use 401/403, you have to look at *what* came back.
+> - **It only appeared while running against real data.** The three test links
+>   (YouTube, MDN) worked perfectly: none of them was Facebook.
+
+### 15.4 Bug 13 — two React siblings sharing a `key`
+
+The browser console kept printing, while browsing the inbox:
+
+```
+Encountered two children with the same key, `%s`.  2112
+```
+
+> - **Cause:** `MediaPreview` already used `key={current.id}`, and the new
+>   `LinkPreviewPanel` was added **inside the same `Stack`** with that very key.
+>   Keys must be unique **among siblings**, and these two were siblings.
+> - **Fix:** `key={`preview-${current.id}`}` — prefixed.
+> - **Verification trap:** after fixing it, the console **still showed the same
+>   errors**: they were the buffer accumulated from before the fix. It was
+>   confirmed by instrumenting `console.error` to count only the **new** ones:
+
+```js
+window.__dup = []; const orig = console.error;
+console.error = function (...a) {
+  if (String(a[0]).includes('same key')) window.__dup.push(a.slice(1).join(' '));
+  return orig.apply(this, a);
+};
+// …browse several items…
+window.__dup.length   // 0 = actually fixed
+```
+
+> - **Lesson:** "the console shows the error" and "the error is still happening"
+>   are not the same thing. With an accumulated buffer, separate the old from the
+>   new before calling something fixed — or broken.
+
+### 15.5 Cleanup: identify by exact value, never by a guessed id
+
+```powershell
+$inbox = Invoke-RestMethod -Uri "http://localhost:5058/api/inbox" -Headers $H
+$test = $inbox | Where-Object {
+  $_.name -like "``[TEST``]*" -or $_.url -eq "https://www.youtube.com/watch?v=dQw4w9WgXcQ" }
+foreach ($t in $test) { Invoke-RestMethod -Uri "http://localhost:5058/api/items/$($t.id)" -Method Delete -Headers $H }
+```
+
+> - Filtering is by **exact URL** and by the `[TEST]` prefix, and only then does
+>   the id come out. Never the other way round.
+> - **The proof that cleanup worked** is the count: the inbox went back to
+>   **1,999**, exactly the number from before the tests.
+
+---
+
 ## Utility and cleanup commands
 
 These appeared between phases to restart processes or clean up test data.

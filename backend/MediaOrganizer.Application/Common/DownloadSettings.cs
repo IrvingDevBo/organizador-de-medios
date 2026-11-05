@@ -32,4 +32,16 @@ public class DownloadSettings
 
     /// <summary>Timeout de la consulta de metadatos de un solo link.</summary>
     public int MetadataTimeoutSeconds { get; set; } = 30;
+
+    // ─── v1.11: PRD "Previsualización de links" ───
+
+    /// <summary>
+    /// Timeout de la preview de un link (PRD C9, sugerido 15 s). Más corto que
+    /// el de metadatos porque aquí hay alguien mirando la pantalla esperando.
+    /// Al vencer, el badge queda en ❓.
+    /// </summary>
+    public int PreviewTimeoutSeconds { get; set; } = 15;
+
+    /// <summary>Vida de una preview cacheada (PRD C6, sugerido 24 h o lo que dure el proceso).</summary>
+    public int PreviewCacheHours { get; set; } = 24;
 }

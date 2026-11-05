@@ -7,7 +7,7 @@
 > **Se REESCRIBE entero cada fase** (no es aditivo). Si lo que lees aquí no
 > coincide con el código, gana el código y este archivo está en deuda.
 >
-> **Versión:** v1.10 · **Actualizado:** 2026-07-16 · **Estado:** funcional
+> **Versión:** v1.11 · **Actualizado:** 2026-07-19 · **Estado:** funcional
 >
 > 🇬🇧 English version: [ESTADO-DEL-SISTEMA.en.md](ESTADO-DEL-SISTEMA.en.md)
 
@@ -30,11 +30,11 @@ forma permanente ni sobrescribe un archivo existente.
 
 | | |
 |---|---|
-| **Versión** | v1.10 (renombrado ES→EN completo) |
+| **Versión** | v1.11 (previsualización de links + layout del visor) |
 | **Estado** | Funcional, en uso real |
-| **Backend** | 102 archivos `.cs`, ~8.400 líneas |
-| **Frontend** | 36 archivos `.ts`/`.tsx`, ~3.700 líneas |
-| **Migraciones EF** | 8 |
+| **Backend** | 108 archivos `.cs`, ~8.900 líneas |
+| **Frontend** | 40 archivos `.ts`/`.tsx`, ~4.000 líneas |
+| **Migraciones EF** | 8 (v1.11 **no** agregó ninguna: no cambió el esquema) |
 | **Tests automatizados** | ❌ ninguno (ver §8) |
 | **Datos reales** | 2 espacios: **Personal** (2.028 items) y **videos** (13.123) |
 
@@ -118,6 +118,9 @@ intencional.
 `status`: `inbox|pending|classified|missing`
 
 **Otros valores del contrato:**
+- `LinkPreviewDto.availability`: `available` · `unavailable` · `login_required` ·
+  `unknown` (v1.11)
+- `LinkPreviewDto.source`: `ytdlp` · `opengraph` · `none` (v1.11)
 - `DownloadStatusDto.phase`: `downloading` · `saving` · `success` · `error`
 - `DatesUpdateStatusDto.phase`: `processing` · `completed` · `cancelled`
 - `PublishedDateResultDto.status`: `fetched` · `no_date` · `failed`
@@ -149,7 +152,34 @@ y activar espacios antes de que exista un token.
 | v1.7 | Fix: clasificar mientras el video se reproduce |
 | v1.8 | Iconos por categoría y modo de clasificación rápida |
 | v1.9 | Layout del inbox: categorías bajo el video |
-| **v1.10** | **Renombrado ES→EN: código, esquema de BD y contrato HTTP** |
+| v1.10 | Renombrado ES→EN: código, esquema de BD y contrato HTTP |
+| **v1.11** | **Previsualización automática de links + "Eliminar" y fecha encima del visor** |
+
+### Qué aporta v1.11 en detalle
+
+**Previsualización de links sin abrirlos** (`GET api/links/{id}/preview`). Al
+mostrarse un link en el inbox se consulta sola y devuelve miniatura, título,
+duración, canal y un badge de disponibilidad: ✅ disponible · ⛔ no disponible
+(privado/eliminado) · ⛔ requiere iniciar sesión · ❓ desconocido.
+
+- **Fuente primaria yt-dlp** (`--dump-json`, sin descargar) y **respaldo Open
+  Graph** cuando el link no es un video. Reutiliza el yt-dlp de v1.2 y el
+  lector de meta-tags de v1.3; no se agregó ninguna librería.
+- **Nada se persiste**: los metadatos se cachean **en memoria** por
+  `NormalizedUrl` (24 h o lo que viva el proceso). El esquema de BD **no
+  cambió** — v1.11 no tiene migraciones.
+- La miniatura es **remota**: el `<img>` apunta al sitio, no se descarga.
+- La preview **nunca bloquea la clasificación** ni cancela nada del item.
+
+**Barra del item encima del visor.** "Eliminar" pasó a una barra única sobre el
+reproductor/visor, igual para video, imagen y link, y también en modo rápido.
+Para links muestra además la fecha de publicación («📅 Publicado: 25 oct 2009»,
+o «Fecha no disponible» si ya se consultó sin éxito).
+
+Archivos nuevos: `LinkPreviewMapper` y `YtDlpErrorClassifier` (política pura,
+Application), `ILinkPreviewFetcher`, `LinkPreviewService`, `LinkPreviewFetcher`,
+`CachedLinkPreviewFetcher`, `OpenGraphReader` (Infrastructure), y en el frontend
+`ItemHeaderBar`, `LinkPreviewPanel`, `useLinkPreview`, `linkPreviewService`.
 
 ---
 
@@ -171,6 +201,20 @@ y activar espacios antes de que exista un token.
   conscientemente en v1.10; la propia metodología advierte que las copias
   divergen. Al tocar un `.md` hay que tocar su `.en.md`.
 - **Los acortadores de URL no se resuelven** al detectar duplicados (requeriría red).
+- **v1.11 — La detección del muro de login es una heurística.** Facebook e
+  Instagram responden **HTTP 200** sirviendo su pantalla de "inicia sesión", así
+  que el código HTTP no alcanza y hay que mirar el título de la página
+  (`LinkPreviewMapper.LooksLikeLoginWall`). Si cambian ese texto, esos links
+  volverán a mostrarse como ✅ hasta que se agregue la frase nueva a la lista.
+- **v1.11 — La preview tarda 2–5 s la primera vez** por link (la segunda es
+  instantánea por el caché). Es el costo de consultar de verdad al sitio; si
+  molesta en uso real, pasar a "bajo demanda" es quitar el disparo automático
+  del `useEffect` de `useLinkPreview` y dejar el botón.
+- **v1.11 — Tasa de éxito en Facebook/Instagram: baja y esperada.** Sin sesión
+  devuelven el muro de login; el badge lo comunica y el usuario abre el link a
+  mano. Es el comportamiento previsto, no un fallo. La mayor parte del inbox
+  Personal (2.002 links) es de estas dos plataformas, así que el badge más
+  frecuente será ⛔ "requiere iniciar sesión".
 
 ---
 
@@ -190,6 +234,11 @@ Candidatos naturales, en orden de valor aparente:
 1. **Medir y arreglar el rendimiento con 13k items** — es el único riesgo conocido
    sobre datos reales.
 2. **Tests automatizados** de las funciones puras (`UrlNormalizer`,
-   `TextNormalizer`, `HashtagExtractor`, `SupportedFormats`): son puras, sin I/O,
-   y hoy no tienen red de seguridad.
-3. **Fase 2 del formato híbrido**: darle interfaz a los campos por categoría.
+   `TextNormalizer`, `HashtagExtractor`, `SupportedFormats`, y ahora
+   `LinkPreviewMapper` + `YtDlpErrorClassifier`): son puras, sin I/O, y hoy no
+   tienen red de seguridad. El caso de v1.11 lo hace más urgente: la heurística
+   del muro de login es exactamente el tipo de regla que se rompe en silencio.
+3. **Validar la preview automática con uso real** — la única forma de saber si
+   los 2–5 s por link molestan es usar el inbox unos días. El cambio a "bajo
+   demanda" ya está previsto y es pequeño.
+4. **Fase 2 del formato híbrido**: darle interfaz a los campos por categoría.

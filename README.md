@@ -498,6 +498,37 @@ Las secciones **Novedades v1.1 … v1.9** son el registro histórico y **conserv
 
 ---
 
+## Novedades v1.11 — previsualización de links y layout del visor
+
+> **No hay migración ni cambios en tus datos.** Nada que hacer al actualizar: arranca la app y ya está.
+
+### Ver de qué trata un link sin abrirlo
+
+Al llegar a un link en el inbox, la app lo consulta sola y te muestra **miniatura, título, duración y canal**, más un distintivo de disponibilidad:
+
+| | Qué significa |
+|---|---|
+| ✅ **Disponible** | El contenido responde |
+| ⛔ **No disponible: privado o eliminado** | El link está muerto |
+| ⛔ **Requiere iniciar sesión** | Existe, pero el sitio pide sesión (lo habitual en Facebook e Instagram sin login) |
+| ❓ **No se pudo determinar** | No se pudo saber. **Ante la duda no se opina**: ábrelo tú y decide |
+
+- **La primera consulta de cada link tarda 2–5 segundos**; si vuelves al mismo link, es instantánea (queda recordado mientras la app esté abierta).
+- **Puedes clasificar sin esperar**: elegir categoría, poner estrellas y guardar funcionan aunque la previsualización siga cargando o falle.
+- Si falla, aparece **🔄 Reintentar**; también hay **🔄 Actualizar** para volver a consultar uno que ya se vio.
+- **La app no borra nada nunca**, ni siquiera si el link sale ⛔: tú decides.
+- La miniatura se muestra **directo desde el sitio**; no se descarga ni ocupa espacio en tu disco.
+
+> **Sobre Facebook e Instagram:** sin sesión iniciada casi siempre dirán "requiere iniciar sesión". **Es lo esperado**, no un fallo: el distintivo te lo dice y abres el link a mano. YouTube y TikTok sí funcionan bien.
+
+### El botón Eliminar, ahora arriba
+
+**🗑 Eliminar pasó a una barra encima del video, la imagen o el link**, en vez de estar abajo en el panel derecho. Está en el mismo sitio para los tres tipos y también en el modo de clasificación rápida, y **no mueve el video** al aparecer. Sigue haciendo exactamente lo mismo que antes: mover a `_Para eliminar`, nunca borrar definitivamente.
+
+En los links, esa misma barra muestra la **fecha de publicación** («📅 Publicado: 25 oct 2009») cuando se conoce, o «Fecha no disponible» si ya se consultó sin éxito. Si todavía no se consultó, no muestra nada.
+
+---
+
 ## 8. Solución de problemas
 
 | Síntoma | Causa probable / solución |
@@ -509,3 +540,6 @@ Las secciones **Novedades v1.1 … v1.9** son el registro histórico y **conserv
 | No puedo eliminar una categoría | Tiene elementos clasificados; reclasifícalos primero (regla de la v1). |
 | Cambié una entidad y falla el arranque | Genera una migración nueva (sección 3) y reinicia. |
 | Quiero resetear todo | Borra `backend\MediaOrganizer.API\organizador.db` (los archivos ya organizados NO se tocan). |
+| La previsualización de un link tarda o no aparece | Normal la primera vez (2–5 s). Si falla, usa 🔄 Reintentar. Puedes clasificar igual sin esperarla. |
+| Todos mis links de Facebook dicen "requiere iniciar sesión" | Esperado: sin sesión, Facebook no deja ver el contenido a la app. Ábrelos a mano. |
+| La previsualización no muestra miniatura ni título | El sitio no las publica. Si el distintivo dice ✅, el link está vivo igual. |

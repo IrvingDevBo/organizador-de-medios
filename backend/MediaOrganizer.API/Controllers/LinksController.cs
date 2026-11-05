@@ -13,10 +13,12 @@ namespace MediaOrganizer.API.Controllers;
 public class LinksController : ControllerBase
 {
     private readonly ILinkService _service;
+    private readonly ILinkPreviewService _preview;
 
-    public LinksController(ILinkService service)
+    public LinksController(ILinkService service, ILinkPreviewService preview)
     {
         _service = service;
+        _preview = preview;
     }
 
     /// <summary>
@@ -46,4 +48,21 @@ public class LinksController : ControllerBase
     [HttpPost("remove-duplicates")]
     public async Task<ActionResult<DuplicatesCleanupDto>> EliminarDuplicates() =>
         Ok(await _service.RemoveDuplicatesAsync());
+
+    // ─── v1.11: PRD "Previsualización de links" ───
+
+    /// <summary>
+    /// Previsualiza el link sin abrirlo (RF C1–C4): miniatura, título,
+    /// duración, canal y disponibilidad. La consulta tarda 2–5 s la primera
+    /// vez; las siguientes salen del caché en memoria (C6).
+    ///
+    /// CONCEPTO: CancellationToken como parámetro de acción. ASP.NET lo
+    /// rellena solo con el token del request y lo CANCELA si el navegador
+    /// aborta la llamada — que es justo lo que hace el frontend cuando el
+    /// usuario avanza al siguiente item del inbox. Así, un yt-dlp lanzado
+    /// contra un sitio lento se mata en vez de seguir consultando de gratis.
+    /// </summary>
+    [HttpGet("{id:int}/preview")]
+    public async Task<ActionResult<LinkPreviewDto>> Preview(int id, CancellationToken ct) =>
+        Ok(await _preview.GetPreviewAsync(id, ct));
 }

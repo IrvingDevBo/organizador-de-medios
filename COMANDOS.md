@@ -622,6 +622,125 @@ El barrido inicial buscaba una **lista de palabras** (`categoria`, `nombre`, `ru
 
 ---
 
+## Fase 15 — v1.11 previsualización de links y layout del visor
+
+Fase **sin migración**: los metadatos de preview no se persisten. Se verificó
+que el arranque dijera `No migrations were applied. The database is already up
+to date.`
+
+### 15.1 Probar el endpoint nuevo y medir el caché
+
+```powershell
+$token = (Invoke-RestMethod -Uri "http://localhost:5058/api/auth/login" -Method Post `
+  -ContentType "application/json" `
+  -Body (@{ email="v111.preview@test.local"; password="contrasena-de-ejemplo" } | ConvertTo-Json)).token
+$H = @{ Authorization = "Bearer $token" }
+$sw = [System.Diagnostics.Stopwatch]::StartNew()
+Invoke-RestMethod -Uri "http://localhost:5058/api/links/2112/preview" -Headers $H
+$sw.Elapsed.TotalSeconds
+```
+
+> - El `Stopwatch` es la verificación del caché (RF-C6): la **primera** llamada
+>   tardó 4–5 s; la segunda, **2–124 ms**. Sin medir, "está cacheado" es una
+>   creencia.
+> - Los tres links de prueba cubrían los tres caminos: YouTube público (yt-dlp
+>   ✅ con duración y canal), un id inventado (⛔ `PrivateOrDeleted`) y un
+>   artículo de MDN (respaldo Open Graph).
+
+### 15.2 Datos de prueba: generar el video y la imagen con ffmpeg
+
+El inbox real son **2.002 links y ningún archivo**, así que los criterios de
+"Eliminar encima del visor en los tres tipos" y el modo rápido no se podían
+verificar sin material. Se generó con el ffmpeg que ya vive en `tools/`:
+
+```powershell
+$ff = "D:\Organizador\tools\ffmpeg.exe"
+& $ff -y -f lavfi -i "color=c=teal:s=640x360:d=1" -frames:v 1 "D:\Medios\Inbox\[TEST] imagen v111.png"
+& $ff -y -f lavfi -i "testsrc=size=640x360:rate=15:duration=5" -f lavfi -i "sine=frequency=440:duration=5" `
+     -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "D:\Medios\Inbox\[TEST] video v111.mp4"
+```
+
+> - `-f lavfi` genera video/audio **sintético**: no hace falta buscar un archivo
+>   real ni copiar nada del usuario.
+> - **Trampa de PowerShell:** `Get-ChildItem -Filter "[TEST]*"` **no encuentra
+>   nada**. Los corchetes son comodines: `[TEST]` significa "un carácter que sea
+>   T, E o S". Hay que usar `-LiteralPath`, o escapar con backtick
+>   (`` "`[TEST`]*" ``). Parecía que ffmpeg había fallado y los archivos estaban
+>   perfectamente creados.
+> - Escribir en `D:\Medios\` es tocar el disco del usuario: **se pidió
+>   autorización antes**, y se borraron al terminar.
+
+### 15.3 Bug 12 — cuando el código HTTP miente (200 = muro de login)
+
+Con los links **reales** del usuario, el primer item del inbox mostraba:
+
+```
+✅ DISPONIBLE
+Inicia sesión o regístrate para verlo
+```
+
+El badge contradiciéndose a sí mismo, en el caso **más frecuente** de este
+inbox (la mayoría son Facebook e Instagram).
+
+> - **Causa:** Facebook responde **HTTP 200** sirviendo su pantalla de login. El
+>   mapeo iba por código HTTP, y 200 significa "te devolví una página", no "te
+>   devolví la página que pediste".
+> - **Arreglo:** `LinkPreviewMapper.LooksLikeLoginWall(title)` — se mira el
+>   **título**, y se exige que sea corto (≤120 caracteres) para no marcar un
+>   artículo legítimo que hable de inicios de sesión.
+> - **Es una heurística y está admitido como tal** en el snapshot: si Facebook
+>   cambia ese texto, los links volverán a verse ✅ hasta que se agregue la frase.
+> - **Lección:** un código 2xx no garantiza que el contenido sea el pedido. Ante
+>   plataformas que no usan 401/403, hay que mirar *qué* devolvieron.
+> - **Solo apareció ejecutando con datos reales.** Los tres links de prueba
+>   (YouTube, MDN) funcionaban perfectamente: ninguno era Facebook.
+
+### 15.4 Bug 13 — dos hermanos de React con la misma `key`
+
+La consola del navegador escupía, al navegar el inbox:
+
+```
+Encountered two children with the same key, `%s`.  2112
+```
+
+> - **Causa:** `MediaPreview` ya usaba `key={current.id}`, y el nuevo
+>   `LinkPreviewPanel` se agregó **en el mismo `Stack`** con esa misma key. Las
+>   keys deben ser únicas **entre hermanos**, y estos dos lo eran.
+> - **Arreglo:** `key={`preview-${current.id}`}` — prefijada.
+> - **Trampa al verificar:** tras arreglarlo, la consola **seguía mostrando los
+>   mismos errores**: eran el búfer acumulado de antes del arreglo. Se confirmó
+>   instrumentando `console.error` para contar solo los **nuevos**:
+
+```js
+window.__dup = []; const orig = console.error;
+console.error = function (...a) {
+  if (String(a[0]).includes('same key')) window.__dup.push(a.slice(1).join(' '));
+  return orig.apply(this, a);
+};
+// …navegar por varios items…
+window.__dup.length   // 0 = arreglado de verdad
+```
+
+> - **Lección:** "la consola muestra el error" y "el error se sigue
+>   produciendo" no son lo mismo. Con un búfer acumulado, hay que distinguir lo
+>   viejo de lo nuevo antes de dar algo por arreglado — o por roto.
+
+### 15.5 Limpieza: identificar por valor exacto, nunca por id adivinado
+
+```powershell
+$inbox = Invoke-RestMethod -Uri "http://localhost:5058/api/inbox" -Headers $H
+$test = $inbox | Where-Object {
+  $_.name -like "``[TEST``]*" -or $_.url -eq "https://www.youtube.com/watch?v=dQw4w9WgXcQ" }
+foreach ($t in $test) { Invoke-RestMethod -Uri "http://localhost:5058/api/items/$($t.id)" -Method Delete -Headers $H }
+```
+
+> - Se filtra por **URL exacta** y por el prefijo `[TEST]`, y recién de ahí sale
+>   el id. Nunca al revés.
+> - **La verificación de que la limpieza funcionó** es el conteo: el inbox
+>   volvió a **1.999**, exactamente el número previo a las pruebas.
+
+---
+
 ## Comandos de utilidad y limpieza
 
 Estos aparecieron entre fases para reiniciar procesos o limpiar datos de prueba.

@@ -7,7 +7,7 @@
 > **It is REWRITTEN in full every phase** (it is not additive). If what you read
 > here disagrees with the code, the code wins and this file is in debt.
 >
-> **Version:** v1.10 · **Updated:** 2026-07-16 · **Status:** working
+> **Version:** v1.11 · **Updated:** 2026-07-19 · **Status:** working
 >
 > 🇪🇸 Versión en español: [ESTADO-DEL-SISTEMA.md](ESTADO-DEL-SISTEMA.md)
 
@@ -30,11 +30,11 @@ anything permanently and never overwrites an existing file.
 
 | | |
 |---|---|
-| **Version** | v1.10 (ES→EN rename complete) |
+| **Version** | v1.11 (link previews + viewer layout) |
 | **Status** | Working, in real use |
-| **Backend** | 102 `.cs` files, ~8,400 lines |
-| **Frontend** | 36 `.ts`/`.tsx` files, ~3,700 lines |
-| **EF migrations** | 8 |
+| **Backend** | 108 `.cs` files, ~8,900 lines |
+| **Frontend** | 40 `.ts`/`.tsx` files, ~4,000 lines |
+| **EF migrations** | 8 (v1.11 added **none**: the schema did not change) |
 | **Automated tests** | ❌ none (see §8) |
 | **Real data** | 2 workspaces: **Personal** (2,028 items) and **videos** (13,123) |
 
@@ -119,6 +119,9 @@ intentional.
 `status`: `inbox|pending|classified|missing`
 
 **Other contract values:**
+- `LinkPreviewDto.availability`: `available` · `unavailable` · `login_required` ·
+  `unknown` (v1.11)
+- `LinkPreviewDto.source`: `ytdlp` · `opengraph` · `none` (v1.11)
 - `DownloadStatusDto.phase`: `downloading` · `saving` · `success` · `error`
 - `DatesUpdateStatusDto.phase`: `processing` · `completed` · `cancelled`
 - `PublishedDateResultDto.status`: `fetched` · `no_date` · `failed`
@@ -150,7 +153,36 @@ activate workspaces before a token exists.
 | v1.7 | Fix: classify while the video is playing |
 | v1.8 | Per-category icons and quick-classify mode |
 | v1.9 | Inbox layout: categories below the video |
-| **v1.10** | **ES→EN rename: code, DB schema and HTTP contract** |
+| v1.10 | ES→EN rename: code, DB schema and HTTP contract |
+| **v1.11** | **Automatic link previews + "Delete" and date above the viewer** |
+
+### What v1.11 adds, in detail
+
+**Link previews without opening them** (`GET api/links/{id}/preview`). When a
+link is shown in the inbox the preview is requested automatically and returns
+thumbnail, title, duration, channel and an availability badge: ✅ available ·
+⛔ unavailable (private/deleted) · ⛔ login required · ❓ unknown.
+
+- **yt-dlp as the primary source** (`--dump-json`, no download) with an **Open
+  Graph fallback** when the link is not a video. It reuses the yt-dlp of v1.2
+  and the meta-tag reader of v1.3; no new library was added.
+- **Nothing is persisted**: metadata is cached **in memory** keyed by
+  `NormalizedUrl` (24 h or the process lifetime). The DB schema **did not
+  change** — v1.11 has no migrations.
+- The thumbnail is **remote**: the `<img>` points at the site, nothing is
+  downloaded.
+- The preview **never blocks classification**.
+
+**Item header bar above the viewer.** "Delete" moved to a single bar above the
+player/viewer, identical for video, image and link, and in quick mode too. For
+links it also shows the publication date ("📅 Publicado: 25 oct 2009", or
+"Fecha no disponible" once it has been checked without success).
+
+New files: `LinkPreviewMapper` and `YtDlpErrorClassifier` (pure policy,
+Application), `ILinkPreviewFetcher`, `LinkPreviewService`, `LinkPreviewFetcher`,
+`CachedLinkPreviewFetcher`, `OpenGraphReader` (Infrastructure), plus
+`ItemHeaderBar`, `LinkPreviewPanel`, `useLinkPreview` and `linkPreviewService`
+on the frontend.
 
 ---
 
@@ -173,6 +205,20 @@ activate workspaces before a token exists.
   means touching its `.en.md`.
 - **URL shorteners are not resolved** when detecting duplicates (it would require
   network access).
+- **v1.11 — Login-wall detection is a heuristic.** Facebook and Instagram answer
+  **HTTP 200** while serving their "log in" screen, so the status code is not
+  enough and the page title has to be inspected
+  (`LinkPreviewMapper.LooksLikeLoginWall`). If they change that wording, those
+  links will show as ✅ again until the new phrase is added to the list.
+- **v1.11 — The first preview of a link takes 2–5 s** (the second is instant,
+  from the cache). That is the cost of really asking the site; if it becomes
+  annoying in real use, switching to on-demand means removing the automatic
+  trigger in `useLinkPreview`'s `useEffect` and keeping the button.
+- **v1.11 — Success rate on Facebook/Instagram: low, and expected.** Without a
+  session they return the login wall; the badge says so and the user opens the
+  link manually. This is the designed behaviour, not a failure. Most of the
+  Personal inbox (2,002 links) comes from these two platforms, so the most
+  frequent badge will be ⛔ "login required".
 
 ---
 
@@ -192,6 +238,11 @@ Natural candidates, in apparent order of value:
 1. **Measure and fix performance with 13k items** — the only known risk against
    real data.
 2. **Automated tests** for the pure functions (`UrlNormalizer`, `TextNormalizer`,
-   `HashtagExtractor`, `SupportedFormats`): they are pure, I/O-free, and today
-   have no safety net.
-3. **Hybrid format phase 2**: give the per-category fields a UI.
+   `HashtagExtractor`, `SupportedFormats`, and now `LinkPreviewMapper` +
+   `YtDlpErrorClassifier`): they are pure, I/O-free, and today have no safety
+   net. v1.11 makes this more urgent: the login-wall heuristic is exactly the
+   kind of rule that breaks silently.
+3. **Validate automatic previews in real use** — the only way to know whether
+   the 2–5 s per link is annoying is to use the inbox for a few days. The
+   switch to on-demand is already planned and small.
+4. **Hybrid format phase 2**: give the per-category fields a UI.

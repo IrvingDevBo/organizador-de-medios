@@ -138,25 +138,11 @@ public partial class YtDlpDownloader : IVideoDownloader
                 : DownloadResult.Ok(file.FullName);
         }
 
-        return DownloadResult.Error(ClassifyError(errorText + outputText), Truncate(errorText));
-    }
-
-    /// <summary>Mapeo de los textos de error de yt-dlp a tipos (tabla del PRD 6.2).</summary>
-    private static DownloadErrorType ClassifyError(string text)
-    {
-        bool Contains(params string[] patterns) =>
-            patterns.Any(p => text.Contains(p, StringComparison.OrdinalIgnoreCase));
-
-        if (Contains("Unsupported URL", "No video formats", "no video", "Unable to extract",
-                     "is not a valid URL")) return DownloadErrorType.NotAVideo;
-        if (Contains("Private video", "unavailable", "has been removed", "does not exist",
-                     "This post", "account has been terminated")) return DownloadErrorType.PrivateOrDeleted;
-        if (Contains("login", "sign in", "cookies", "age-restricted", "age restricted",
-                     "authentication")) return DownloadErrorType.LoginRequired;
-        if (Contains("DRM")) return DownloadErrorType.NotAllowed;
-        if (Contains("timed out", "getaddrinfo", "Temporary failure", "Connection",
-                     "network", "unable to download")) return DownloadErrorType.Network;
-        return DownloadErrorType.Unknown;
+        // v1.11: la tabla de errores se mudó a YtDlpErrorClassifier (función
+        // pura en Application) porque ahora también la usa la preview de
+        // links. El comportamiento es idéntico; solo cambió de casa.
+        return DownloadResult.Error(
+            YtDlpErrorClassifier.Classify(errorText + outputText), Truncate(errorText));
     }
 
     private static string? Truncate(string text) =>

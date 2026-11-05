@@ -502,6 +502,37 @@ The **What's new v1.1 … v1.9** sections are the historical record and **keep t
 
 ---
 
+## What's new v1.11 — link previews and viewer layout
+
+> **No migration and no changes to your data.** Nothing to do when updating: just start the app.
+
+### See what a link is about without opening it
+
+When you reach a link in the inbox, the app queries it by itself and shows you **thumbnail, title, duration and channel**, plus an availability badge:
+
+| | What it means |
+|---|---|
+| ✅ **Available** | The content responds |
+| ⛔ **Unavailable: private or deleted** | The link is dead |
+| ⛔ **Login required** | It exists, but the site wants a session (the norm on Facebook and Instagram without a login) |
+| ❓ **Could not determine** | It could not be established. **When in doubt the app does not opine**: open it yourself and decide |
+
+- **The first query for each link takes 2–5 seconds**; coming back to the same link is instant (it is remembered while the app stays open).
+- **You can classify without waiting**: picking a category, setting stars and saving all work even while the preview is loading or failing.
+- If it fails, **🔄 Retry** appears; there is also **🔄 Refresh** to re-query one you already saw.
+- **The app never deletes anything**, not even when a link comes back ⛔: you decide.
+- The thumbnail is shown **straight from the site**; nothing is downloaded or stored on your disk.
+
+> **About Facebook and Instagram:** without a session they will almost always say "login required". **That is expected**, not a failure: the badge tells you and you open the link by hand. YouTube and TikTok do work well.
+
+### The Delete button, now on top
+
+**🗑 Delete moved to a bar above the video, image or link**, instead of sitting at the bottom of the right-hand panel. It is in the same place for all three types and in quick-classify mode too, and it **does not shift the video** when it appears. It still does exactly what it did before: move to `_Para eliminar`, never delete permanently.
+
+For links, that same bar shows the **publication date** ("📅 Publicado: 25 oct 2009") when known, or "Fecha no disponible" if it was already checked without success. If it has not been checked yet, it shows nothing.
+
+---
+
 ## 8. Troubleshooting
 
 | Symptom | Likely cause / fix |
@@ -513,3 +544,6 @@ The **What's new v1.1 … v1.9** sections are the historical record and **keep t
 | I cannot delete a category | It has classified items; reclassify them first (v1 rule). |
 | I changed an entity and startup fails | Generate a new migration (section 3) and restart. |
 | I want to reset everything | Delete `backend\MediaOrganizer.API\organizador.db` (files already organized are NOT touched). |
+| A link preview is slow or does not appear | Normal the first time (2–5 s). If it fails, use 🔄 Retry. You can classify without waiting for it. |
+| All my Facebook links say "login required" | Expected: without a session, Facebook does not let the app see the content. Open them by hand. |
+| The preview shows no thumbnail or title | The site does not publish them. If the badge says ✅, the link is alive anyway. |

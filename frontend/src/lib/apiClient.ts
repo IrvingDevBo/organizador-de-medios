@@ -66,6 +66,17 @@ export function mediaUrl(itemId: number): string {
   return `${API_URL}/media/${itemId}?access_token=${tokenStorage.get() ?? ''}`;
 }
 
+/**
+ * v1.11 — ¿La petición se abortó a propósito (AbortController) o falló?
+ * Distinguirlo importa: cancelar la preview de un link al pasar al siguiente
+ * item es lo esperado, no un error que deba verse en pantalla.
+ * Vive aquí para que axios siga siendo un detalle de este módulo y no se
+ * importe en cada hook.
+ */
+export function isCanceled(err: unknown): boolean {
+  return axios.isCancel(err);
+}
+
 /** Extrae el mensaje de error que envía nuestro middleware ({ error: "..." }). */
 export function errorMessage(err: unknown): string {
   if (axios.isAxiosError(err)) {
