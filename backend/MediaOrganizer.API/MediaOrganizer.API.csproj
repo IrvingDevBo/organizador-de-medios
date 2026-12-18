@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <!--
     CAPA API (Clean Architecture): la puerta de entrada HTTP.
@@ -15,6 +15,10 @@
     <!-- Esta máquina tiene runtime .NET 10 pero no el 8: RollForward permite
          que un binario compilado para net8.0 corra sobre un runtime mayor. -->
     <RollForward>LatestMajor</RollForward>
+    <!-- User secrets: la clave JWT real vive FUERA del repo, en el perfil del
+         usuario de Windows (dotnet user-secrets set "Jwt:Key" "..."). En modo
+         Development pisa al placeholder de appsettings.json. -->
+    <UserSecretsId>9cc0cb66-f134-4e49-a7f2-f4d3691d65e4</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

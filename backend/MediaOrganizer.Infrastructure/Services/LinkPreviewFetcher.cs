@@ -57,7 +57,7 @@ public class LinkPreviewFetcher : ILinkPreviewFetcher
 
     /// <summary>
     /// Devuelve (resultado, noAplica). noAplica = true significa "esta vía no
-    /// sirve para este link, probá la otra"; el resultado es entonces basura y
+    /// sirve para este link, prueba la otra"; el resultado es entonces basura y
     /// el llamador debe ignorarlo.
     /// </summary>
     private async Task<(LinkPreviewResult Result, bool NotApplicable)> TryYtDlpAsync(
@@ -67,12 +67,12 @@ public class LinkPreviewFetcher : ILinkPreviewFetcher
         {
             using var process = new Process
             {
-                StartInfo = new ProcessStartInfo
+                // --skip-download: solo metadatos, no baja un solo byte de video.
+                // --no-playlist: si el link apunta a una lista, solo el video puntual.
+                // Argumentos por separado + "--": ver la nota de SEGURIDAD en YtDlpDownloader.
+                StartInfo = new ProcessStartInfo(Path.GetFullPath(YtDlpPath),
+                    ["--dump-single-json", "--skip-download", "--no-warnings", "--no-playlist", "--", url])
                 {
-                    FileName = Path.GetFullPath(YtDlpPath),
-                    // --skip-download: solo metadatos, no baja un solo byte de video.
-                    // --no-playlist: si el link apunta a una lista, solo el video puntual.
-                    Arguments = $"--dump-single-json --skip-download --no-warnings --no-playlist \"{url}\"",
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
                     UseShellExecute = false,

@@ -68,10 +68,10 @@ public class MetadataExtractor : IMetadataExtractor
         {
             using var process = new Process
             {
-                StartInfo = new ProcessStartInfo
+                // Argumentos por separado + "--": ver la nota de SEGURIDAD en YtDlpDownloader.
+                StartInfo = new ProcessStartInfo(Path.GetFullPath(YtDlpPath),
+                    ["--dump-single-json", "--skip-download", "--no-warnings", "--no-playlist", "--", url])
                 {
-                    FileName = Path.GetFullPath(YtDlpPath),
-                    Arguments = $"--dump-single-json --skip-download --no-warnings --no-playlist \"{url}\"",
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
                     UseShellExecute = false,

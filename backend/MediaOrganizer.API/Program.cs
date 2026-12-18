@@ -166,6 +166,11 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
+// La clave de appsettings.json es un placeholder público (el repo es público):
+// la app arranca igual, pero cualquiera que lea el repo podría firmar tokens.
+if (jwt.Key.StartsWith("CAMBIAR-ESTA-CLAVE", StringComparison.Ordinal))
+    app.Logger.LogWarning("Jwt:Key usa el valor de ejemplo. Define una propia con: dotnet user-secrets set \"Jwt:Key\" \"<clave de 32+ caracteres>\"");
+
 // --- 2) Migración automática al arrancar ---
 // Aplica las migraciones pendientes de EF Core: en el primer arranque crea
 // el archivo organizador.db con todas las tablas. Así "un solo comando

@@ -46,7 +46,7 @@ public partial class YtDlpDownloader : IVideoDownloader
             if (!File.Exists(YtDlpPath)) missing.Add("yt-dlp.exe");
             if (!File.Exists(FfmpegPath)) missing.Add("ffmpeg.exe");
             return $"Falta(n) {string.Join(" y ", missing)} en la carpeta tools del proyecto " +
-                   $"({Path.GetFullPath(_settings.ToolsPath)}). Ver README, sección Novedades v1.2.";
+                   $"({Path.GetFullPath(_settings.ToolsPath)}). Ver GUIA-TECNICA.md, sección 2 (Instalación).";
         }
     }
 
@@ -58,22 +58,28 @@ public partial class YtDlpDownloader : IVideoDownloader
         // --max-filesize: tope del PRD 4.5; --newline: cada avance en línea nueva
         // (sin esto yt-dlp sobreescribe la misma línea y no se puede parsear);
         // --no-playlist: si el link apunta a una lista, solo el video puntual.
-        var arguments =
-            $"--newline --no-playlist --no-warnings " +
-            $"--ffmpeg-location \"{Path.GetFullPath(_settings.ToolsPath)}\" " +
-            $"-f \"bv*[height<={_settings.MaxQuality}]+ba/b[height<={_settings.MaxQuality}]/b\" " +
-            $"--merge-output-format mp4 " +
-            $"--max-filesize {_settings.MaxSizeMB}m " +
-            $"--socket-timeout 30 " +
-            $"-o \"{Path.Combine(targetFolder, "%(title).80s [%(id)s].%(ext)s")}\" " +
-            $"\"{url}\"";
+        //
+        // SEGURIDAD: cada argumento va por separado en ArgumentList (.NET los
+        // escapa uno por uno). Armarlos en un solo string con comillas permitía
+        // que una URL con comillas "cerrara" la suya e inyectara opciones de
+        // yt-dlp como --exec (ejecutar comandos). "--" marca el fin de las
+        // opciones: lo que sigue es la URL aunque empiece con "-".
+        string[] arguments =
+        [
+            "--newline", "--no-playlist", "--no-warnings",
+            "--ffmpeg-location", Path.GetFullPath(_settings.ToolsPath),
+            "-f", $"bv*[height<={_settings.MaxQuality}]+ba/b[height<={_settings.MaxQuality}]/b",
+            "--merge-output-format", "mp4",
+            "--max-filesize", $"{_settings.MaxSizeMB}m",
+            "--socket-timeout", "30",
+            "-o", Path.Combine(targetFolder, "%(title).80s [%(id)s].%(ext)s"),
+            "--", url
+        ];
 
         using var process = new Process
         {
-            StartInfo = new ProcessStartInfo
+            StartInfo = new ProcessStartInfo(Path.GetFullPath(YtDlpPath), arguments)
             {
-                FileName = Path.GetFullPath(YtDlpPath),
-                Arguments = arguments,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,
