@@ -2,7 +2,7 @@
 
 > 🇬🇧 English version: [ARQUITECTURA.en.md](ARQUITECTURA.en.md)
 >
-> 🔤 **Nota v1.10.** Las secciones **1–9 describen el sistema de hoy** (nombres en inglés). Las secciones **10–14 son historia** y conservan los nombres de su época a propósito; la tabla de equivalencias está en el [README](README.md#novedades-v110--renombrado-es--en).
+> 🔤 **Nota v1.10.** Las secciones **1–9 describen el sistema de hoy** (nombres en inglés). Las secciones **10–14 son historia** y conservan los nombres de su época a propósito; la tabla de equivalencias está en la [GUIA-TECNICA](GUIA-TECNICA.md#novedades-v110--renombrado-es--en).
 
 Documento de estudio: explica **qué arquitectura** se usó en el backend y en el frontend, **cómo se comunican**, **qué elementos** hay en cada parte, y **por qué** se implementó así.
 

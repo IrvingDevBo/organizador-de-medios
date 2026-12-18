@@ -2,7 +2,7 @@
 
 > 🇪🇸 Versión en español: [ARQUITECTURA.md](ARQUITECTURA.md)
 >
-> 🔤 **v1.10 note.** Sections **1–9 describe the system as it is today** (English names). Sections **10–14 are history** and keep the names of their time on purpose; the mapping table is in the [README](README.en.md#whats-new-in-v110--es--en-rename).
+> 🔤 **v1.10 note.** Sections **1–9 describe the system as it is today** (English names). Sections **10–14 are history** and keep the names of their time on purpose; the mapping table is in the [GUIA-TECNICA](GUIA-TECNICA.en.md#whats-new-in-v110--es--en-rename).
 
 > **How to view the diagrams.** They are written in **Mermaid** (text that turns into a diagram). They render:
 > - on **GitHub** (automatically when you open the `.md`),
@@ -356,7 +356,7 @@ A quick reference for each piece and which diagram it appears in.
 
 *Section added in July 2026, when implementing the PRDs for hybrid description, extended search and link→video (in `docs/prd/`). Documented as an addition: everything above still holds.*
 
-> 🔤 The names in this section are the v1.1 ones (Spanish). See the mapping table in the [README](README.en.md#whats-new-in-v110--es--en-rename).
+> 🔤 The names in this section are the v1.1 ones (Spanish). See the mapping table in the [GUIA-TECNICA](GUIA-TECNICA.en.md#whats-new-in-v110--es--en-rename).
 
 **The most important study lesson of v1.1:** the three features landed **without changing the structure** of diagrams 1–5. No layers were added and no responsibilities moved; only pieces were added *inside* each existing layer. That is exactly what Clean Architecture promises: the cost of a new feature is proportional to the feature, not to the size of the system.
 

@@ -4,7 +4,7 @@
 
 Each section explains: **what** the concept is, **where it was applied** (a concrete file), **why it was chosen** and **how to use it**. The cited files also carry an educational comment at the exact spot where the concept is applied.
 
-> 🔤 **v1.10 note.** The code is in **English**; the educational comments and the interface remain in **Spanish**. This document's examples use the current names. The history sections (§10–14 of [ARCHITECTURE](ARQUITECTURA.en.md), What's new v1.1–v1.9 in the [README](README.en.md)) keep the names of their time on purpose.
+> 🔤 **v1.10 note.** The code is in **English**; the educational comments and the interface remain in **Spanish**. This document's examples use the current names. The history sections (§10–14 of [ARCHITECTURE](ARQUITECTURA.en.md), What's new v1.1–v1.9 in the [GUIA-TECNICA](GUIA-TECNICA.en.md)) keep the names of their time on purpose.
 
 ---
 
@@ -476,7 +476,7 @@ Each section explains: **what** the concept is, **where it was applied** (a conc
 
 > 🔤 Those two trigger words stay **in Spanish** even after v1.10: they are what the user *pronounces*, not code.
 
-**An honest limitation (also documented in the README):** in Chrome the audio is processed on Google's servers → dictation **requires internet**. It is the only exception to the project's local-first principle; it was accepted because the alternative (a local speech model) would demand enormous dependencies. If there is no support (Firefox), the button is disabled with a notice — *graceful degradation*.
+**An honest limitation (also documented in the GUIA-TECNICA):** in Chrome the audio is processed on Google's servers → dictation **requires internet**. It is the only exception to the project's local-first principle; it was accepted because the alternative (a local speech model) would demand enormous dependencies. If there is no support (Firefox), the button is disabled with a notice — *graceful degradation*.
 
 **A bonus from the same component:** the **live hashtag highlighting** (RF-F01) uses the *backdrop* technique: a `div` behind the `textarea` renders the same text with the `#tags` coloured, and the `textarea` on top has transparent text (only its caret is visible). It requires **identical** font and padding in both — which is why they share a style object.
 
@@ -859,7 +859,7 @@ six months from now.
 | **v1.10** — Schema migration | Written by hand with `RenameTable`/`RenameColumn`: EF's scaffolding generated `DropTable`+`CreateTable` and would have deleted the 15,151 items (§41.1) |
 | **v1.10** — Proper nouns | NOT translated: `Organizador`/`MediaOrganizer`, `organizador.db`, `espacios.json`, `_Para eliminar`, `.organizador-espacio` and the `organizador_token`/`organizador_email` keys. They are the product's name or files that already exist on the user's disk |
 | **v1.10** — Dictation words | `hashtag` and `etiqueta` stay in Spanish in `DICTATION_REGEX`: they are what the user **pronounces**, not code |
-| **v1.10** — Historical "what's new" | The v1.1–v1.9 sections keep the names of their time (they are the record of what happened); the README carries the mapping table |
+| **v1.10** — Historical "what's new" | The v1.1–v1.9 sections keep the names of their time (they are the record of what happened); the GUIA-TECNICA carries the mapping table |
 | **v1.10** — Bilingual documentation | One `.en.md` per document (decided by the user), accepting the risk of two copies drifting — the same risk the methodology warns about |
 | **v1.11** — Automatic preview, not on demand | The preview fires by itself when the link is shown (PRD proposal accepted). Alternative: a "Preview" button. Automatic was chosen for convenience and is **explicitly reversible**: if the 2–5 s become annoying, drop the `useEffect` trigger and keep the button (§42) |
 | **v1.11** — Preview metadata NOT persisted | Shown and cached in memory only; **no migration**. Alternative: a new column/table, rejected to avoid growing the schema and because availability expires quickly: persisting it would serve stale data wearing a fresh face (§42) |

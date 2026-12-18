@@ -7,7 +7,7 @@
 > **It is REWRITTEN in full every phase** (it is not additive). If what you read
 > here disagrees with the code, the code wins and this file is in debt.
 >
-> **Version:** v1.11 · **Updated:** 2026-07-19 · **Status:** working
+> **Version:** v1.11 + publication prep · **Updated:** 2026-12-18 · **Status:** working, public repository
 >
 > 🇪🇸 Versión en español: [ESTADO-DEL-SISTEMA.md](ESTADO-DEL-SISTEMA.md)
 
@@ -30,12 +30,12 @@ anything permanently and never overwrites an existing file.
 
 | | |
 |---|---|
-| **Version** | v1.11 (link previews + viewer layout) |
+| **Version** | v1.11 (link previews + viewer layout) + publication prep (Dec 2026) |
 | **Status** | Working, in real use |
 | **Backend** | 108 `.cs` files, ~8,900 lines |
 | **Frontend** | 40 `.ts`/`.tsx` files, ~4,000 lines |
-| **EF migrations** | 8 (v1.11 added **none**: the schema did not change) |
-| **Automated tests** | ❌ none (see §8) |
+| **EF migrations** | 7 (neither v1.11 nor the publication added any: the schema did not change) |
+| **Automated tests** | ✅ 54 unit tests (xUnit) of the pure policy, in `backend/MediaOrganizer.Tests` · CI on GitHub Actions |
 | **Real data** | 2 workspaces: **Personal** (2,028 items) and **videos** (13,123) |
 
 ---
@@ -51,11 +51,12 @@ inwards.
   Windows Recycle Bin). Since no .NET 8 runtime is installed, they run with
   `RollForward=LatestMajor`.
 - EF Core **8.0.11** + SQLite · FluentValidation **11.9.2** ·
-  JwtBearer **8.0.11** · Swashbuckle **6.9.0**
+  JwtBearer **8.0.11** · Swashbuckle **6.9.0** · SQLitePCLRaw **2.1.14** (pinned by hand, see §9)
+- Tests: xUnit **2.9.3** · Microsoft.NET.Test.Sdk **17.14.1** (`net8.0` project with `RollForward=LatestMajor`)
 
 **Frontend — React + Vite + TypeScript**
-- React **19.2** · Vite **8.1** · TypeScript **6.0** · Mantine **8.3** ·
-  axios **1.18** · react-router-dom **7.18** · Node **24.16**
+- React **19.2** · Vite **8.4** · TypeScript **6.0** · Mantine **8.3** ·
+  axios **1.22** · react-router-dom **7.18** · Node **24.24**
 - Feature-folder architecture. Port **5173 is fixed** (the backend's CORS
   requires it; the Vite proxy was ruled out).
 
@@ -184,13 +185,39 @@ Application), `ILinkPreviewFetcher`, `LinkPreviewService`, `LinkPreviewFetcher`,
 `ItemHeaderBar`, `LinkPreviewPanel`, `useLinkPreview` and `linkPreviewService`
 on the frontend.
 
+### Publication prep (December 2026)
+
+No new features and no schema changes. What changed to make the repository
+public as a portfolio:
+
+- **New portfolio README.** The previous technical README became
+  [GUIA-TECNICA.en.md](GUIA-TECNICA.en.md), with its Git history intact.
+- **JWT key out of the repo:** `appsettings.json` carries a placeholder and the
+  real key lives in *user secrets* (`UserSecretsId` in the API `.csproj`). If the
+  app starts with the placeholder, it warns in the log.
+- **Tests and CI:** `MediaOrganizer.Tests` project (xUnit, 54 tests) and
+  `.github/workflows/ci.yml` (backend on Windows, frontend on Linux).
+- **Security:** yt-dlp receives its arguments through `ArgumentList` plus `--` in
+  the three places that launch it; category names reject `.`, `..` and a trailing
+  dot or space (`CategoryFolderName.IsSafe`). Details in §9.
+- **Dependencies:** `npm audit fix` (axios, follow-redirects, nanoid and postcss:
+  0 vulnerabilities) and SQLitePCLRaw pinned to 2.1.14.
+- **Minor:** `TrashController.Empty` became `EmptyTrash` (the route is still
+  `POST api/trash/empty`), the unused Vite template leftovers (images, icons and its README) were deleted and a
+  `LICENSE` was added (all rights reserved).
+
 ---
 
 ## 8. Known limits and technical debt
 
-- **No automated tests.** Verification is manual: run the API and use the app in
-  the browser. It has been effective (every recorded bug appeared while running,
-  none while compiling), but it does not protect against regressions.
+- **Tests only cover the pure policy.** Services, disk access and the frontend
+  are still verified by hand: run the API and use the app in the browser. It has
+  been effective (every recorded bug appeared while running, none while
+  compiling), but those parts have no net against regressions.
+- **Open registration and workspace endpoints without a session.** Anyone who
+  reaches the API can register and see the active workspace's library, and list,
+  create or activate workspaces. Acceptable because the API only listens on
+  `localhost`; exposing it on a network requires changing this first.
 - **Performance at 13k items unmeasured.** The v1.6 fix was measured with ~2,000.
   In Personal (1,999 items) `GET /api/inbox` answers in **20 ms / 825 KB**. To
   measure the "videos" workspace (13,123) its credentials are needed.
@@ -229,6 +256,24 @@ on the frontend.
   repository**. Backup means copying the files.
 - Backup taken before the v1.10 migration: `_backups/2026-07-16_1124/`.
 - `tools/` (yt-dlp.exe, ffmpeg.exe) is not versioned either: it is re-downloaded.
+- **Public repository** (Dec 2026): what gets published is an **export copy**
+  with rewritten history (without the old JWT key and with the GitHub noreply
+  email), generated by `scripts/exportar-portafolio.ps1`. This working repo is
+  never pushed: a `pre-push` hook blocks it.
+- **JWT key:** in *user secrets* (`dotnet user-secrets list` in
+  `backend/MediaOrganizer.API`). The one in `appsettings.json` is public and only a sample.
+- **External processes:** yt-dlp arguments go one by one in `ArgumentList`, plus
+  `--` before the URL. They used to be built into a single quoted string, and a
+  URL with quotes could close its own and inject options such as `--exec`. It was
+  not exploitable because the URL-extraction regex already excludes quotes and
+  spaces, but that protection lived in another layer.
+- **Category names = folders:** besides Windows' invalid characters, `.` and `..`
+  are rejected (path traversal: `..` pointed to the parent of the organized
+  folder), and so is a trailing dot or space, which Windows trims.
+- **Reviewed and correct:** `GET api/media/{id}` serves the path stored in the DB,
+  not one coming from the request; file upload uses `Path.GetFileName` and
+  `FileMode.CreateNew` (never overwrites); workspace names become a slug of
+  letters, digits and dashes.
 
 ---
 
@@ -237,11 +282,9 @@ on the frontend.
 Natural candidates, in apparent order of value:
 1. **Measure and fix performance with 13k items** — the only known risk against
    real data.
-2. **Automated tests** for the pure functions (`UrlNormalizer`, `TextNormalizer`,
-   `HashtagExtractor`, `SupportedFormats`, and now `LinkPreviewMapper` +
-   `YtDlpErrorClassifier`): they are pure, I/O-free, and today have no safety
-   net. v1.11 makes this more urgent: the login-wall heuristic is exactly the
-   kind of rule that breaks silently.
+2. **Extend the tests** beyond the pure policy: Application services with fake
+   repositories (classify, deduplicate, workspaces) and the frontend. The pure
+   policy has been covered since Dec 2026.
 3. **Validate automatic previews in real use** — the only way to know whether
    the 2–5 s per link is annoying is to use the inbox for a few days. The
    switch to on-demand is already planned and small.

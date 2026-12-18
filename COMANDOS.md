@@ -6,7 +6,7 @@ Incluye a propósito algunos comandos que **fallaron**, porque el error y su cor
 
 > **Cómo leerlo.** Los bloques con `>` al inicio de una línea de explicación desglosan la sintaxis. Si solo quieres la receta final funcionando, salta a la [tabla resumen](#tabla-resumen-de-comandos) y a [comandos del día a día](#comandos-del-día-a-día).
 >
-> 🔤 **Aviso v1.10.** Este documento es un **registro histórico**: los `curl` de las fases 0–13 usan las rutas **de su época** (`api/categorias`, `api/descargas`…) porque son las que realmente se ejecutaron. Desde v1.10 las rutas están en inglés (`api/categories`, `api/downloads`…). La tabla de equivalencias está en el [README](README.md#novedades-v110--renombrado-es--en), y los comandos actualizados en la [Fase 14](#fase-14--v110-renombrado-es--en).
+> 🔤 **Aviso v1.10.** Este documento es un **registro histórico**: los `curl` de las fases 0–13 usan las rutas **de su época** (`api/categorias`, `api/descargas`…) porque son las que realmente se ejecutaron. Desde v1.10 las rutas están en inglés (`api/categories`, `api/downloads`…). La tabla de equivalencias está en la [GUIA-TECNICA](GUIA-TECNICA.md#novedades-v110--renombrado-es--en), y los comandos actualizados en la [Fase 14](#fase-14--v110-renombrado-es--en).
 >
 > 🇬🇧 English version: [COMANDOS.en.md](COMANDOS.en.md)
 
@@ -29,6 +29,8 @@ Incluye a propósito algunos comandos que **fallaron**, porque el error y su cor
 - [🆕 Fase 12 — Feature v1.5 (espacios de trabajo)](#fase-12--feature-v15-espacios-de-trabajo)
 - [🆕 Fase 13 — Feature v1.8 (categorías-icono y clasificación rápida)](#fase-13--feature-v18-categorías-icono-y-clasificación-rápida)
 - [🔤 Fase 14 — v1.10 renombrado ES → EN](#fase-14--v110-renombrado-es--en)
+- [🆕 Fase 15 — v1.11 previsualización de links y layout del visor](#fase-15--v111-previsualización-de-links-y-layout-del-visor)
+- [🌐 Fase 16 — Preparación para publicar (portafolio)](#fase-16--preparación-para-publicar-portafolio)
 - [Comandos de utilidad y limpieza](#comandos-de-utilidad-y-limpieza)
 - [Tabla resumen de comandos](#tabla-resumen-de-comandos)
 - [Comandos del día a día](#comandos-del-día-a-día)
@@ -164,7 +166,7 @@ dotnet ef migrations add InitialCreate --project MediaOrganizer.Infrastructure -
 >
 > La migración **no** toca la base de datos todavía: solo escribe el "plano". La BD real se crea al aplicar la migración, lo que aquí ocurre automáticamente al arrancar la API (`db.Database.Migrate()` en `Program.cs`).
 
-Comando equivalente para aplicar migraciones a mano (documentado en el README, no fue necesario ejecutarlo porque la app lo hace sola):
+Comando equivalente para aplicar migraciones a mano (documentado en la GUIA-TECNICA, no fue necesario ejecutarlo porque la app lo hace sola):
 
 ```powershell
 dotnet ef database update --project MediaOrganizer.Infrastructure --startup-project MediaOrganizer.API
@@ -738,6 +740,111 @@ foreach ($t in $test) { Invoke-RestMethod -Uri "http://localhost:5058/api/items/
 >   el id. Nunca al revés.
 > - **La verificación de que la limpieza funcionó** es el conteo: el inbox
 >   volvió a **1.999**, exactamente el número previo a las pruebas.
+
+---
+
+## Fase 16 — Preparación para publicar (portafolio)
+
+Diciembre de 2026. Sin features nuevas: dejar el repositorio listo para hacerlo
+público sin filtrar nada. Ver [ESTADO-DEL-SISTEMA §7](ESTADO-DEL-SISTEMA.md).
+
+### 16.1 Revisar TODO el historial, no solo los archivos actuales
+
+```bash
+git log -p --all | grep -inE '^\+.*("key"|secret|password\s*[:=])'   # secretos
+git log -p --all | grep -oiE '[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}' | sort | uniq -c   # correos
+git log --all --format='%ae' | sort | uniq -c                         # autores de commits
+git log --all --name-only --format= | grep -iE '\.db|espacios\.json'  # ¿se commiteó algún dato?
+```
+
+> - Un archivo borrado hoy **sigue en el historial**: por eso se busca en
+>   `git log -p --all` y no en la carpeta.
+> - Resultado: la clave JWT de `appsettings.json` (desde el primer commit), el
+>   correo personal en 13 de 14 commits y dos contraseñas de ejemplo en este
+>   documento. Ninguna base de datos entró nunca al repo.
+
+### 16.2 Clave JWT a *user secrets*
+
+```powershell
+cd backend\MediaOrganizer.API
+dotnet user-secrets init                       # agrega UserSecretsId al .csproj
+dotnet user-secrets set "Jwt:Key" "<clave aleatoria de 32+ caracteres>"
+dotnet user-secrets list
+```
+
+> - *User secrets* guarda la clave en el perfil de Windows, fuera del repo, y en
+>   modo Development pisa a la de `appsettings.json`, que queda como placeholder.
+
+### 16.3 Dependencias con vulnerabilidades conocidas
+
+```powershell
+cd frontend ; npm audit ; npm audit fix          # sin --force: no sube de versión mayor
+cd backend  ; dotnet list MediaOrganizer.slnx package --vulnerable --include-transitive
+```
+
+> - La de SQLite llegaba **transitiva** (EF Core 8.0.11 → SQLitePCLRaw 2.1.6). Se
+>   corrigió con un `PackageReference` explícito a `SQLitePCLRaw.bundle_e_sqlite3`
+>   2.1.14, que gana sobre la versión transitiva sin cambiar EF Core.
+
+### 16.4 Proyecto de tests
+
+```powershell
+cd backend
+dotnet new xunit -n MediaOrganizer.Tests -o MediaOrganizer.Tests
+dotnet sln MediaOrganizer.slnx add MediaOrganizer.Tests\MediaOrganizer.Tests.csproj
+dotnet test MediaOrganizer.slnx
+```
+
+> - **Bug:** `dotnet new xunit --framework net8.0` falla con el SDK 10 (la
+>   plantilla ya no ofrece net8.0). Se creó con el default y se cambió a mano a
+>   `net8.0` + `RollForward=LatestMajor`, igual que la API.
+
+### 16.5 Verificar sin tocar los datos reales
+
+```bash
+dotnet run --no-build -- "--Workspaces:RegistryPath=$D/espacios.json" "--Workspaces:DbFolder=$D/espacios" \
+  "--ConnectionStrings:Default=Data Source=$D/demo.db" "--Downloads:TempPath=$D/tmp"
+```
+
+> - **Hallazgo:** el `espacios.json` de esta carpeta apunta el espacio "videos" a
+>   `D:\Organizador\...\videos.db`, **otra copia** del proyecto con datos más
+>   nuevos. Levantar el backend tal cual habría corrido migraciones sobre esa base.
+>   Las opciones de configuración se pueden pisar por línea de comandos, así que
+>   el backend arrancó con un registro, una base y un temporal propios, en una
+>   carpeta descartable.
+> - Con eso se probaron por HTTP el login con la clave nueva, la categoría `..`
+>   (400), la previsualización y la descarga con los argumentos nuevos de yt-dlp.
+> - **Bug conocido, otra vez:** crear la categoría "Música" con `curl` desde Git
+>   Bash dio 400: la terminal de Windows rompe los acentos y emojis antes de
+>   enviarlos. Se sembraron los datos con un script de Node (UTF-8 sin problemas).
+
+### 16.6 Capturas para el README
+
+```powershell
+chrome.exe --headless=new --user-data-dir=<perfil temporal> --hide-scrollbars `
+  --window-size=1440,900 --virtual-time-budget=20000 `
+  --screenshot=inbox.png http://localhost:5173/
+```
+
+> - **Bug:** controlar Chrome por el protocolo de DevTools daba capturas en blanco
+>   o de la pantalla de login, según el momento. `--screenshot` con
+>   `--virtual-time-budget` espera a que la página termine de cargar y salió
+>   estable a la primera.
+> - La sesión ya estaba en el `localStorage` del perfil temporal; el Chrome del
+>   usuario no se tocó.
+
+### 16.7 Copia de exportación con el historial limpio
+
+```powershell
+.\scripts\exportar-portafolio.ps1        # genera ..\Organizador-portafolio
+gitleaks git ..\Organizador-portafolio   # el script ya lo corre al final
+```
+
+> - El repo de trabajo **no se sube**: una rama arrastra el historial completo,
+>   con los secretos que tenga. El script clona, reescribe con `git-filter-repo`
+>   (clave JWT → placeholder, autor → correo noreply) y verifica.
+> - La reescritura es **determinista**: mismos commits, mismos hashes. Al
+>   regenerar la copia, el push solo agrega los commits nuevos, sin `--force`.
 
 ---
 

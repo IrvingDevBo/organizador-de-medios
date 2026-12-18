@@ -4,7 +4,7 @@
 
 Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo concreto), **por qué se eligió** y **cómo usarlo**. Los archivos citados tienen además un comentario educativo en el punto exacto donde se aplica el concepto.
 
-> 🔤 **Nota v1.10.** El código está en **inglés**; los comentarios educativos y la interfaz siguen en **español**. Los ejemplos de este documento usan los nombres actuales. Las secciones de historia (§10–14 de [ARQUITECTURA](ARQUITECTURA.md), Novedades v1.1–v1.9 del [README](README.md)) conservan los nombres de su época a propósito.
+> 🔤 **Nota v1.10.** El código está en **inglés**; los comentarios educativos y la interfaz siguen en **español**. Los ejemplos de este documento usan los nombres actuales. Las secciones de historia (§10–14 de [ARQUITECTURA](ARQUITECTURA.md), Novedades v1.1–v1.9 de la [GUIA-TECNICA](GUIA-TECNICA.md)) conservan los nombres de su época a propósito.
 
 ---
 
@@ -474,7 +474,7 @@ Cada sección explica: **qué es** el concepto, **dónde se aplicó** (archivo c
 
 > 🔤 Esas dos palabras disparadoras siguen **en español** incluso tras v1.10: son lo que el usuario *pronuncia*, no código.
 
-**Limitación honesta (documentada también en el README):** en Chrome el audio se procesa en servidores de Google → el dictado **requiere internet**. Es la única excepción al principio local-first del proyecto; se aceptó porque la alternativa (modelo de voz local) exigiría dependencias enormes. Si no hay soporte (Firefox), el botón queda deshabilitado con aviso — *degradación elegante*.
+**Limitación honesta (documentada también en la GUIA-TECNICA):** en Chrome el audio se procesa en servidores de Google → el dictado **requiere internet**. Es la única excepción al principio local-first del proyecto; se aceptó porque la alternativa (modelo de voz local) exigiría dependencias enormes. Si no hay soporte (Firefox), el botón queda deshabilitado con aviso — *degradación elegante*.
 
 **Bonus del mismo componente:** el **resaltado en vivo de hashtags** (RF-F01) usa la técnica del *backdrop*: un `div` detrás del `textarea` renderiza el mismo texto con los `#tags` coloreados, y el `textarea` encima tiene el texto transparente (solo se ve su cursor). Requiere fuente y padding **idénticos** en ambos — por eso comparten un objeto de estilos.
 
@@ -890,7 +890,7 @@ sorpresa dentro de seis meses.
 | **v1.10** — Migración del esquema | Escrita a mano con `RenameTable`/`RenameColumn`: el scaffolding de EF generaba `DropTable`+`CreateTable` y habría borrado los 15.151 items (§41.1) |
 | **v1.10** — Nombres propios | NO se traducen: `Organizador`/`MediaOrganizer`, `organizador.db`, `espacios.json`, `_Para eliminar`, `.organizador-espacio` y las claves `organizador_token`/`organizador_email`. Son el nombre del producto o archivos que ya existen en el disco del usuario |
 | **v1.10** — Palabras de dictado | `hashtag` y `etiqueta` siguen en español en `DICTATION_REGEX`: son lo que el usuario **pronuncia**, no código |
-| **v1.10** — Novedades históricas | Las secciones v1.1–v1.9 conservan los nombres de su época (son el registro de lo que pasó); el README trae la tabla de equivalencias |
+| **v1.10** — Novedades históricas | Las secciones v1.1–v1.9 conservan los nombres de su época (son el registro de lo que pasó); la GUIA-TECNICA trae la tabla de equivalencias |
 | **v1.10** — Documentación bilingüe | Un `.en.md` por documento (decidido por el usuario), asumiendo el riesgo de que dos copias diverjan — el mismo que la metodología advierte |
 | **v1.11** — Preview automática, no bajo demanda | Al mostrarse el link se consulta sola (propuesta del PRD aceptada). Alternativa: botón «Previsualizar». Se eligió automática por comodidad y es **explícitamente reversible**: si los 2–5 s molestan, se quita el disparo del `useEffect` y queda el botón (§42) |
 | **v1.11** — Metadatos de preview NO persistidos | Se muestran y se cachean solo en memoria; **sin migración**. Alternativa: columna/tabla nueva. Se descartó para no agrandar el esquema y porque la disponibilidad caduca rápido: persistirla daría información vieja con cara de dato fresco (§42) |

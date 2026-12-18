@@ -8,7 +8,7 @@ It deliberately includes some commands that **failed**, because the error and it
 
 > **How to read it.** The blocks starting with `>` on an explanation line break down the syntax. If you only want the final working recipe, jump to the [summary table](#summary-table-of-commands) and to [day-to-day commands](#day-to-day-commands).
 >
-> 🔤 **v1.10 notice.** This document is a **historical record**: the `curl`s in phases 0–13 use the routes **of their time** (`api/categorias`, `api/descargas`…) because those are the ones that were actually run. Since v1.10 the routes are in English (`api/categories`, `api/downloads`…). The mapping table is in the [README](README.en.md#whats-new-in-v110--es--en-rename), and the updated commands in [Phase 14](#phase-14--v110-es--en-rename).
+> 🔤 **v1.10 notice.** This document is a **historical record**: the `curl`s in phases 0–13 use the routes **of their time** (`api/categorias`, `api/descargas`…) because those are the ones that were actually run. Since v1.10 the routes are in English (`api/categories`, `api/downloads`…). The mapping table is in the [GUIA-TECNICA](GUIA-TECNICA.en.md#whats-new-in-v110--es--en-rename), and the updated commands in [Phase 14](#phase-14--v110-es--en-rename).
 
 ---
 
@@ -29,6 +29,8 @@ It deliberately includes some commands that **failed**, because the error and it
 - [🆕 Phase 12 — v1.5 feature (workspaces)](#phase-12--v15-feature-workspaces)
 - [🆕 Phase 13 — v1.8 feature (category icons and quick classify)](#phase-13--v18-feature-category-icons-and-quick-classify)
 - [🔤 Phase 14 — v1.10 ES → EN rename](#phase-14--v110-es--en-rename)
+- [🆕 Phase 15 — v1.11 link previews and viewer layout](#phase-15--v111-link-previews-and-viewer-layout)
+- [🌐 Phase 16 — Publication prep (portfolio)](#phase-16--publication-prep-portfolio)
 - [Utility and cleanup commands](#utility-and-cleanup-commands)
 - [Summary table of commands](#summary-table-of-commands)
 - [Day-to-day commands](#day-to-day-commands)
@@ -164,7 +166,7 @@ dotnet ef migrations add InitialCreate --project MediaOrganizer.Infrastructure -
 >
 > The migration does **not** touch the database yet: it only writes the "blueprint". The real DB is created when the migration is applied, which here happens automatically when the API starts (`db.Database.Migrate()` in `Program.cs`).
 
-The equivalent command to apply migrations by hand (documented in the README; it was not necessary to run it because the app does it itself):
+The equivalent command to apply migrations by hand (documented in the GUIA-TECNICA; it was not necessary to run it because the app does it itself):
 
 ```powershell
 dotnet ef database update --project MediaOrganizer.Infrastructure --startup-project MediaOrganizer.API
@@ -743,6 +745,113 @@ foreach ($t in $test) { Invoke-RestMethod -Uri "http://localhost:5058/api/items/
 >   the id come out. Never the other way round.
 > - **The proof that cleanup worked** is the count: the inbox went back to
 >   **1,999**, exactly the number from before the tests.
+
+---
+
+## Phase 16 — Publication prep (portfolio)
+
+December 2026. No new features: get the repository ready to go public without
+leaking anything. See [ESTADO-DEL-SISTEMA §7](ESTADO-DEL-SISTEMA.en.md).
+
+### 16.1 Review the WHOLE history, not just the current files
+
+```bash
+git log -p --all | grep -inE '^\+.*("key"|secret|password\s*[:=])'   # secrets
+git log -p --all | grep -oiE '[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}' | sort | uniq -c   # emails
+git log --all --format='%ae' | sort | uniq -c                         # commit authors
+git log --all --name-only --format= | grep -iE '\.db|espacios\.json'  # was any data committed?
+```
+
+> - A file deleted today **is still in the history**: that is why the search runs
+>   over `git log -p --all` and not over the folder.
+> - Result: the JWT key in `appsettings.json` (since the first commit), the
+>   personal email in 13 of 14 commits and two sample passwords in this document.
+>   No database ever entered the repo.
+
+### 16.2 JWT key to *user secrets*
+
+```powershell
+cd backend\MediaOrganizer.API
+dotnet user-secrets init                       # adds UserSecretsId to the .csproj
+dotnet user-secrets set "Jwt:Key" "<random key of 32+ characters>"
+dotnet user-secrets list
+```
+
+> - *User secrets* stores the key in the Windows profile, outside the repo, and in
+>   Development mode it overrides the one in `appsettings.json`, which stays as a
+>   placeholder.
+
+### 16.3 Dependencies with known vulnerabilities
+
+```powershell
+cd frontend ; npm audit ; npm audit fix          # no --force: no major version bumps
+cd backend  ; dotnet list MediaOrganizer.slnx package --vulnerable --include-transitive
+```
+
+> - The SQLite one came in **transitively** (EF Core 8.0.11 → SQLitePCLRaw 2.1.6).
+>   It was fixed with an explicit `PackageReference` to
+>   `SQLitePCLRaw.bundle_e_sqlite3` 2.1.14, which wins over the transitive version
+>   without changing EF Core.
+
+### 16.4 Test project
+
+```powershell
+cd backend
+dotnet new xunit -n MediaOrganizer.Tests -o MediaOrganizer.Tests
+dotnet sln MediaOrganizer.slnx add MediaOrganizer.Tests\MediaOrganizer.Tests.csproj
+dotnet test MediaOrganizer.slnx
+```
+
+> - **Bug:** `dotnet new xunit --framework net8.0` fails with SDK 10 (the template
+>   no longer offers net8.0). It was created with the default and changed by hand
+>   to `net8.0` + `RollForward=LatestMajor`, like the API.
+
+### 16.5 Verify without touching the real data
+
+```bash
+dotnet run --no-build -- "--Workspaces:RegistryPath=$D/espacios.json" "--Workspaces:DbFolder=$D/espacios" \
+  "--ConnectionStrings:Default=Data Source=$D/demo.db" "--Downloads:TempPath=$D/tmp"
+```
+
+> - **Finding:** this folder's `espacios.json` points the "videos" workspace to
+>   `D:\Organizador\...\videos.db`, **another copy** of the project with newer
+>   data. Starting the backend as is would have run migrations against that
+>   database. Configuration options can be overridden on the command line, so the
+>   backend started with its own registry, database and temp folder, in a
+>   throwaway folder.
+> - With that, the login with the new key, the `..` category (400), and the
+>   preview and download with the new yt-dlp arguments were tested over HTTP.
+> - **Known bug, again:** creating the "Música" category with `curl` from Git Bash
+>   returned 400: the Windows terminal breaks accents and emojis before sending
+>   them. The data was seeded with a Node script (UTF-8 without trouble).
+
+### 16.6 Screenshots for the README
+
+```powershell
+chrome.exe --headless=new --user-data-dir=<temporary profile> --hide-scrollbars `
+  --window-size=1440,900 --virtual-time-budget=20000 `
+  --screenshot=inbox.png http://localhost:5173/
+```
+
+> - **Bug:** driving Chrome over the DevTools protocol produced blank screenshots,
+>   or the login screen, depending on timing. `--screenshot` with
+>   `--virtual-time-budget` waits for the page to finish loading and was stable on
+>   the first try.
+> - The session was already in the temporary profile's `localStorage`; the user's
+>   Chrome was not touched.
+
+### 16.7 Export copy with a clean history
+
+```powershell
+.\scripts\exportar-portafolio.ps1        # generates ..\Organizador-portafolio
+gitleaks git ..\Organizador-portafolio   # the script already runs it at the end
+```
+
+> - The working repo is **not pushed**: a branch carries the full history, with
+>   whatever secrets it holds. The script clones, rewrites with `git-filter-repo`
+>   (JWT key → placeholder, author → noreply email) and verifies.
+> - The rewrite is **deterministic**: same commits, same hashes. When the copy is
+>   regenerated, the push only adds the new commits, without `--force`.
 
 ---
 

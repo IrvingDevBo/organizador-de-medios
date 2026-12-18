@@ -12,7 +12,8 @@
 
 | Document | What it is for | How it is maintained |
 |---|---|---|
-| [README](README.en.md) | Install, run and use the app. The front door. | **Additive** — a "Novedades vX.Y" section is appended |
+| [README](README.en.md) | 🏠 Project overview (portfolio): what it does, how it is built, screenshots. | Updated when something visible changes (stack, numbers, screenshots) |
+| [GUIA-TECNICA](GUIA-TECNICA.en.md) | Install, run and use the app (it was the README until Dec 2026). | **Additive** — a "Novedades vX.Y" section is appended |
 | [SYSTEM STATE](ESTADO-DEL-SISTEMA.en.md) | 📸 The *snapshot*: what exists TODAY. Feeds the PRD-generating chat. | **Rewritten in full** every phase |
 | [CONCEPTS](CONCEPTOS.en.md) | Every concept, pattern and library: what it is, where it was applied, why and how. Study material. | **Additive** — add §N and decisions to the appendix |
 | [ARCHITECTURE](ARQUITECTURA.en.md) | Diagrams (Mermaid) and each piece's responsibility. | **Additive** — sections 1–9 are the present; 10+ are history |
@@ -42,9 +43,9 @@ it was called that. New material goes in a new section.
 
 ### Practical consequence when reading the older docs
 
-The **Novedades v1.1–v1.9** in the README and the **Cambios v1.1–v1.5** in
+The **Novedades v1.1–v1.9** in the GUIA-TECNICA and the **Cambios v1.1–v1.5** in
 ARCHITECTURE use the Spanish names of their time, on purpose. The old→new mapping
-table lives in [README § Novedades v1.10](README.en.md#whats-new-in-v110--es--en-rename).
+table lives in [GUIA-TECNICA § Novedades v1.10](GUIA-TECNICA.en.md#whats-new-in-v110--es--en-rename).
 
 ---
 
@@ -68,7 +69,8 @@ prose. Comments inside the code remain in Spanish (see
 
 | I want to… | Start with |
 |---|---|
-| **Use the app** | [README](README.en.md) §1–5 |
+| **Get to know the project** (portfolio) | [README](README.en.md) |
+| **Use the app** | [GUIA-TECNICA](GUIA-TECNICA.en.md) §1–5 |
 | **Understand what exists today** (or generate the next PRD) | [SYSTEM STATE](ESTADO-DEL-SISTEMA.en.md) |
 | **Study the code** | [CONCEPTS](CONCEPTOS.en.md) → the files it cites (each has an educational comment at the exact spot) |
 | **Understand how it all fits** | [ARCHITECTURE](ARQUITECTURA.en.md) §1–9 |
@@ -83,7 +85,7 @@ prose. Comments inside the code remain in Spanish (see
 An operational summary of [the methodology §5](METODOLOGIA-PROYECTOS.md):
 
 - [ ] **`ESTADO-DEL-SISTEMA` rewritten — first!** (and its `.en.md`)
-- [ ] "Novedades vX.Y" in README · new §N in CONCEPTS · "Cambios vX.Y" in
+- [ ] "Novedades vX.Y" in GUIA-TECNICA · new §N in CONCEPTS · "Cambios vX.Y" in
       ARCHITECTURE · "Fase N" in COMMANDS
 - [ ] New scope decisions → CONCEPTS appendix
 - [ ] Instructive bugs → COMMANDS (an explained bug teaches more than working code)

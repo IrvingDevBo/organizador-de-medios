@@ -12,7 +12,8 @@
 
 | Documento | Para qué | Cómo se mantiene |
 |---|---|---|
-| [README](README.md) | Instalar, levantar y usar la app. La puerta de entrada. | **Aditivo** — se agrega "Novedades vX.Y" |
+| [README](README.md) | 🏠 Presentación del proyecto (portafolio): qué hace, cómo está hecho, capturas. | Se actualiza al cambiar algo visible (stack, números, capturas) |
+| [GUIA-TECNICA](GUIA-TECNICA.md) | Instalar, levantar y usar la app (era el README hasta dic-2026). | **Aditivo** — se agrega "Novedades vX.Y" |
 | [ESTADO-DEL-SISTEMA](ESTADO-DEL-SISTEMA.md) | 📸 El *snapshot*: qué existe HOY. Alimenta al chat generador de PRDs. | **Se reescribe entero** cada fase |
 | [CONCEPTOS](CONCEPTOS.md) | Cada concepto, patrón y librería: qué es, dónde se aplicó, por qué y cómo. Material de estudio. | **Aditivo** — se agrega §N y decisiones al apéndice |
 | [ARQUITECTURA](ARQUITECTURA.md) | Diagramas (Mermaid) y responsabilidades de cada pieza. | **Aditivo** — secciones 1–9 son el presente; 10+ son historia |
@@ -41,9 +42,9 @@ llamaba así. Lo nuevo va en una sección nueva.
 
 ### Consecuencia práctica para leer los docs viejos
 
-Las **Novedades v1.1–v1.9** del README y los **Cambios v1.1–v1.5** de ARQUITECTURA
+Las **Novedades v1.1–v1.9** de la GUIA-TECNICA y los **Cambios v1.1–v1.5** de ARQUITECTURA
 usan los nombres en español de su época, a propósito. La tabla de equivalencias
-viejo→nuevo está en [README § Novedades v1.10](README.md#novedades-v110--renombrado-es--en).
+viejo→nuevo está en [GUIA-TECNICA § Novedades v1.10](GUIA-TECNICA.md#novedades-v110--renombrado-es--en).
 
 ---
 
@@ -66,7 +67,8 @@ la prosa. Los comentarios dentro del código siguen en español (ver
 
 | Quiero… | Empieza por |
 |---|---|
-| **Usar la app** | [README](README.md) §1–5 |
+| **Conocer el proyecto** (portafolio) | [README](README.md) |
+| **Usar la app** | [GUIA-TECNICA](GUIA-TECNICA.md) §1–5 |
 | **Entender qué existe hoy** (o generar el próximo PRD) | [ESTADO-DEL-SISTEMA](ESTADO-DEL-SISTEMA.md) |
 | **Estudiar el código** | [CONCEPTOS](CONCEPTOS.md) → los archivos que cita (llevan comentario educativo en el punto exacto) |
 | **Entender cómo encaja todo** | [ARQUITECTURA](ARQUITECTURA.md) §1–9 |
@@ -81,7 +83,7 @@ la prosa. Los comentarios dentro del código siguen en español (ver
 Resumen operativo de la [metodología §5](METODOLOGIA-PROYECTOS.md):
 
 - [ ] **`ESTADO-DEL-SISTEMA` reescrito — ¡primero!** (y su `.en.md`)
-- [ ] "Novedades vX.Y" en README · §N nuevo en CONCEPTOS · "Cambios vX.Y" en
+- [ ] "Novedades vX.Y" en GUIA-TECNICA · §N nuevo en CONCEPTOS · "Cambios vX.Y" en
       ARQUITECTURA · "Fase N" en COMANDOS
 - [ ] Decisiones de alcance nuevas → apéndice de CONCEPTOS
 - [ ] Bugs instructivos → COMANDOS (un bug explicado enseña más que código que funciona)

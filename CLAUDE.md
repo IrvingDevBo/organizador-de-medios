@@ -55,13 +55,30 @@ cd backend\MediaOrganizer.API ; dotnet run
 cd frontend ; npm run dev
 
 dotnet build backend/MediaOrganizer.slnx      # compilar
+dotnet test backend/MediaOrganizer.slnx       # tests (xUnit, política pura)
 cd frontend ; npx tsc -b ; npm run lint       # typecheck + lint
 ```
 
 - **Detén el backend antes de compilar**: si está corriendo, bloquea los archivos.
-- No hay tests automatizados. **Se verifica ejecutando**: API por HTTP + la app en
-  el navegador. Todos los bugs registrados aparecieron ejecutando, ninguno
-  compilando.
+- Los tests cubren **solo la política pura** (`backend/MediaOrganizer.Tests`). Lo
+  demás **se verifica ejecutando**: API por HTTP + la app en el navegador. Todos
+  los bugs registrados aparecieron ejecutando, ninguno compilando.
+- Para verificar **sin tocar los datos reales**, levanta el backend con un registro
+  de espacios aislado: `dotnet run -- --Workspaces:RegistryPath=<tmp>/espacios.json
+  --Workspaces:DbFolder=<tmp>/espacios "--ConnectionStrings:Default=Data
+  Source=<tmp>/demo.db" --Downloads:TempPath=<tmp>/tmp`. Ojo: el `espacios.json`
+  real apunta a bases con rutas absolutas (incluso en `D:\Organizador`).
+
+## Repositorio público (portafolio)
+
+- **Este repo de trabajo NUNCA se sube.** Lo público es una copia de exportación
+  con el historial limpio: `scripts/exportar-portafolio.ps1` la genera en
+  `..\Organizador-portafolio` y el push se hace desde ahí. Un hook `pre-push`
+  bloquea el push desde aquí.
+- La clave JWT real vive en *user secrets*; la de `appsettings.json` es un
+  placeholder público. No pongas secretos en archivos versionados.
+- Todo lo que se commitea **se publica**: nada de datos personales, rutas
+  privadas ni correos reales en código, docs o mensajes de commit.
 
 ## Trampas ya pagadas (no las repitas)
 
@@ -75,6 +92,9 @@ cd frontend ; npx tsc -b ; npm run lint       # typecheck + lint
 | Screenshots del navegador con timers | Dan timeout. Verifica por DOM/texto (`get_page_text`, `read_page`) |
 | Emojis por la terminal de Windows | El codepage los convierte en `??` antes de salir. Prueba los emojis por el navegador |
 | Inventariar con lista de palabras | Solo encuentra lo que ya sospechas (así se escapó `Pbkdf2PasswordHasher.cs` entero). Extrae **todo** y filtra después |
+| Lanzar un proceso con `Arguments = $"... \"{url}\""` | Una comilla en el dato inyecta opciones (`--exec` en yt-dlp). Usa `ArgumentList` (o el constructor con `IEnumerable<string>`) y `--` antes del dato |
+| Nombres que escribe el usuario y se vuelven carpetas | `GetInvalidFileNameChars` no rechaza `.` ni `..`. Valida también eso y el punto o espacio final (`CategoryFolderName.IsSafe`) |
+| `.slnx` en el CI | Exige SDK 9.0.200+. El CI instala el SDK 10 aunque los proyectos sean `net8.0` |
 
 Más, con su explicación: [COMANDOS.md](COMANDOS.md) (bugs por fase) y
 [METODOLOGIA-PROYECTOS §6](METODOLOGIA-PROYECTOS.md).

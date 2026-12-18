@@ -7,7 +7,7 @@
 > **Se REESCRIBE entero cada fase** (no es aditivo). Si lo que lees aquí no
 > coincide con el código, gana el código y este archivo está en deuda.
 >
-> **Versión:** v1.11 · **Actualizado:** 2026-07-19 · **Estado:** funcional
+> **Versión:** v1.11 + preparación para publicar · **Actualizado:** 2026-12-18 · **Estado:** funcional, repositorio público
 >
 > 🇬🇧 English version: [ESTADO-DEL-SISTEMA.en.md](ESTADO-DEL-SISTEMA.en.md)
 
@@ -30,12 +30,12 @@ forma permanente ni sobrescribe un archivo existente.
 
 | | |
 |---|---|
-| **Versión** | v1.11 (previsualización de links + layout del visor) |
+| **Versión** | v1.11 (previsualización de links + layout del visor) + preparación para publicar (dic-2026) |
 | **Estado** | Funcional, en uso real |
 | **Backend** | 108 archivos `.cs`, ~8.900 líneas |
 | **Frontend** | 40 archivos `.ts`/`.tsx`, ~4.000 líneas |
-| **Migraciones EF** | 8 (v1.11 **no** agregó ninguna: no cambió el esquema) |
-| **Tests automatizados** | ❌ ninguno (ver §8) |
+| **Migraciones EF** | 7 (ni v1.11 ni la publicación agregaron ninguna: el esquema no cambió) |
+| **Tests automatizados** | ✅ 54 tests unitarios (xUnit) de la política pura, en `backend/MediaOrganizer.Tests` · CI en GitHub Actions |
 | **Datos reales** | 2 espacios: **Personal** (2.028 items) y **videos** (13.123) |
 
 ---
@@ -50,11 +50,12 @@ siempre hacia adentro.
   y `API` son `net8.0-windows` + `UseWindowsForms` (para la papelera de Windows).
   Como no hay runtime 8 instalado, se ejecuta con `RollForward=LatestMajor`.
 - EF Core **8.0.11** + SQLite · FluentValidation **11.9.2** ·
-  JwtBearer **8.0.11** · Swashbuckle **6.9.0**
+  JwtBearer **8.0.11** · Swashbuckle **6.9.0** · SQLitePCLRaw **2.1.14** (fijado a mano, ver §9)
+- Tests: xUnit **2.9.3** · Microsoft.NET.Test.Sdk **17.14.1** (proyecto `net8.0` con `RollForward=LatestMajor`)
 
 **Frontend — React + Vite + TypeScript**
-- React **19.2** · Vite **8.1** · TypeScript **6.0** · Mantine **8.3** ·
-  axios **1.18** · react-router-dom **7.18** · Node **24.16**
+- React **19.2** · Vite **8.4** · TypeScript **6.0** · Mantine **8.3** ·
+  axios **1.22** · react-router-dom **7.18** · Node **24.24**
 - Arquitectura por *features*. Puerto **5173 fijo** (el CORS del backend lo exige;
   se descartó el proxy de Vite).
 
@@ -181,13 +182,39 @@ Application), `ILinkPreviewFetcher`, `LinkPreviewService`, `LinkPreviewFetcher`,
 `CachedLinkPreviewFetcher`, `OpenGraphReader` (Infrastructure), y en el frontend
 `ItemHeaderBar`, `LinkPreviewPanel`, `useLinkPreview`, `linkPreviewService`.
 
+### Preparación para publicar (diciembre de 2026)
+
+Sin features nuevas ni cambios de esquema. Lo que cambió para hacer público el
+repositorio como portafolio:
+
+- **README nuevo de portafolio.** El README técnico anterior pasó a ser
+  [GUIA-TECNICA.md](GUIA-TECNICA.md), con el historial de Git intacto.
+- **Clave JWT fuera del repo:** `appsettings.json` trae un placeholder y la clave
+  real va en *user secrets* (`UserSecretsId` en el `.csproj` de la API). Si la app
+  arranca con el placeholder, lo avisa en el log.
+- **Tests y CI:** proyecto `MediaOrganizer.Tests` (xUnit, 54 tests) y
+  `.github/workflows/ci.yml` (backend en Windows, frontend en Linux).
+- **Seguridad:** yt-dlp recibe los argumentos con `ArgumentList` y `--` en los tres
+  lugares que lo invocan; los nombres de categoría rechazan `.`, `..` y el punto o
+  espacio final (`CategoryFolderName.IsSafe`). Detalle en §9.
+- **Dependencias:** `npm audit fix` (axios, follow-redirects, nanoid y postcss:
+  0 vulnerabilidades) y SQLitePCLRaw fijado en 2.1.14.
+- **Menores:** `TrashController.Empty` pasó a `EmptyTrash` (la ruta sigue siendo
+  `POST api/trash/empty`), se borraron los restos sin uso de la plantilla de Vite (imágenes, íconos y su README) y se
+  agregó `LICENSE` (todos los derechos reservados).
+
 ---
 
 ## 8. Límites conocidos y deuda técnica
 
-- **Sin tests automatizados.** La verificación es manual: ejecutar la API y usar
-  la app en el navegador. Ha sido eficaz (todos los bugs registrados aparecieron
-  ejecutando, ninguno compilando), pero no protege contra regresiones.
+- **Los tests cubren solo la política pura.** Los servicios, el acceso a disco y
+  el frontend se siguen verificando a mano: ejecutar la API y usar la app en el
+  navegador. Ha sido eficaz (todos los bugs registrados aparecieron ejecutando,
+  ninguno compilando), pero esas partes no tienen red contra regresiones.
+- **Registro abierto y endpoints de espacios sin sesión.** Cualquiera que llegue a
+  la API puede registrarse y ver la biblioteca del espacio activo, y listar,
+  crear o activar espacios. Es aceptable porque la API solo escucha en
+  `localhost`; exponerla en una red exige cambiarlo antes.
 - **Rendimiento a 13k items sin medir.** El fix v1.6 se midió con ~2.000. En
   Personal (1.999 items) `GET /api/inbox` responde en **20 ms / 825 KB**. Para
   medir el espacio "videos" (13.123) hacen falta sus credenciales.
@@ -225,6 +252,24 @@ Application), `ILinkPreviewFetcher`, `LinkPreviewService`, `LinkPreviewFetcher`,
   entran al repositorio**. El respaldo es copiar los archivos.
 - Backup previo a la migración v1.10: `_backups/2026-07-16_1124/`.
 - `tools/` (yt-dlp.exe, ffmpeg.exe) tampoco se versiona: se re-descarga.
+- **Repositorio público** (dic-2026): se publica una **copia de exportación** con
+  el historial reescrito (sin la clave JWT vieja y con el correo noreply de
+  GitHub), generada por `scripts/exportar-portafolio.ps1`. Este repo de trabajo no
+  se sube nunca: un hook `pre-push` lo bloquea.
+- **Clave JWT:** en *user secrets* (`dotnet user-secrets list` en
+  `backend/MediaOrganizer.API`). La de `appsettings.json` es pública y solo de ejemplo.
+- **Procesos externos:** los argumentos de yt-dlp van uno por uno en
+  `ArgumentList`, más `--` antes de la URL. Antes se armaban en un solo string con
+  comillas, y una URL con comillas podía cerrar la suya e inyectar opciones como
+  `--exec`. No era explotable porque el regex que extrae URLs ya excluye comillas
+  y espacios, pero esa protección vivía en otra capa.
+- **Nombres de categoría = carpetas:** además de los caracteres inválidos de
+  Windows, se rechazan `.` y `..` (path traversal: `..` apuntaba a la carpeta padre
+  de Organizado) y el punto o espacio final, que Windows recorta.
+- **Lo revisado y correcto:** `GET api/media/{id}` sirve la ruta guardada en la BD,
+  no una que venga en la petición; la subida de archivos usa `Path.GetFileName` y
+  `FileMode.CreateNew` (nunca sobrescribe); los nombres de espacio se convierten
+  en un *slug* de letras, dígitos y guiones.
 
 ---
 
@@ -233,11 +278,9 @@ Application), `ILinkPreviewFetcher`, `LinkPreviewService`, `LinkPreviewFetcher`,
 Candidatos naturales, en orden de valor aparente:
 1. **Medir y arreglar el rendimiento con 13k items** — es el único riesgo conocido
    sobre datos reales.
-2. **Tests automatizados** de las funciones puras (`UrlNormalizer`,
-   `TextNormalizer`, `HashtagExtractor`, `SupportedFormats`, y ahora
-   `LinkPreviewMapper` + `YtDlpErrorClassifier`): son puras, sin I/O, y hoy no
-   tienen red de seguridad. El caso de v1.11 lo hace más urgente: la heurística
-   del muro de login es exactamente el tipo de regla que se rompe en silencio.
+2. **Ampliar los tests** más allá de la política pura: los servicios de
+   Application con repositorios falsos (clasificar, deduplicar, espacios) y el
+   frontend. La política pura ya está cubierta desde dic-2026.
 3. **Validar la preview automática con uso real** — la única forma de saber si
    los 2–5 s por link molestan es usar el inbox unos días. El cambio a "bajo
    demanda" ya está previsto y es pequeño.

@@ -5,7 +5,7 @@ dist/
 frontend/node_modules/
 node_modules/
 
-# ── Herramientas externas (se re-descargan; ver README) ──
+# ── Herramientas externas (se re-descargan; ver GUIA-TECNICA §2) ──
 tools/
 
 # ── DATOS DEL USUARIO: nunca al repositorio ──
@@ -28,3 +28,6 @@ _backups/
 .vs/
 .vscode/
 *.user
+
+# Configuración local de Claude Code (permisos, launch.json)
+.claude/

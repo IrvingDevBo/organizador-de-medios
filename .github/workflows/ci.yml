@@ -1,0 +1,55 @@
+# CI: compila el backend y corre sus tests, y compila y revisa el frontend, en cada push y pull request.
+# Backend en Windows: Infrastructure y API apuntan a net8.0-windows (papelera y Explorador de Windows).
+# Frontend en Linux: Node no depende del sistema y el runner arranca más rápido.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (.NET 8)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      # SDK 10 (como en la máquina de desarrollo): el formato .slnx exige SDK 9.0.200+.
+      # El runtime 8 queda también instalado para los proyectos net8.0.
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Restaurar
+        run: dotnet restore backend/MediaOrganizer.slnx
+      - name: Compilar
+        run: dotnet build backend/MediaOrganizer.slnx --no-restore --configuration Release
+      - name: Tests
+        run: dotnet test backend/MediaOrganizer.slnx --no-build --configuration Release --verbosity normal
+
+  frontend:
+    name: Frontend (React + TypeScript)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Compilar (tsc + vite)
+        run: npm run build
