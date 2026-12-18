@@ -19,6 +19,10 @@
   <ItemGroup>
     <!-- EF Core con proveedor SQLite: ORM Code First, la BD es un solo archivo -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.11" />
+    <!-- Fija el motor SQLite nativo por encima del que trae EF Core 8.0.11
+         (SQLitePCLRaw 2.1.6 empaqueta un SQLite < 3.50.2, aviso
+         GHSA-2m69-gcr7-jv3q). Misma línea 2.x: compatible con EF Core 8. -->
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.14" />
     <!-- Design: requerido por "dotnet ef" para generar migraciones -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.11">
       <PrivateAssets>all</PrivateAssets>
