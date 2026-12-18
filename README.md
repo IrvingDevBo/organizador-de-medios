@@ -40,6 +40,20 @@ La construí para mí y la uso de verdad: hoy organiza más de 15.000 elementos 
 
 Una regla de diseño atraviesa todo el backend: **la política pura va separada de la mecánica de entrada y salida.** `UrlNormalizer`, `HashtagExtractor`, `TextNormalizer`, `YtDlpErrorClassifier` y `LinkPreviewMapper` no tocan disco, red ni base de datos: reciben un valor y devuelven un veredicto. Por eso se pueden probar sin levantar nada, y es justo lo que cubren los tests.
 
+## Problemas reales que resolví
+
+Ninguno de estos apareció compilando: todos salieron al usar la app con datos reales.
+
+**La app se bloqueaba a sí misma (v1.7).** Clasificar un video mientras se reproducía fallaba con "el archivo está en uso". Quien lo usaba era la propia app: el *stream* que alimenta al reproductor abría el archivo sin compartir el permiso de renombrado, y en Windows no se puede mover un archivo así. La solución fue abrir el stream con `FileShare.Delete`. Ahora el archivo se mueve a su carpeta y el video **sigue reproduciéndose sin cortarse**. → [`MediaController.cs`](backend/MediaOrganizer.API/Controllers/MediaController.cs)
+
+**Escribir era lento con 2.000 elementos (v1.6).** Cada tecla en la descripción redibujaba un botón por cada elemento del inbox: unos 2.000. Con los 5 elementos de prueba no se notaba. Lo resolví con `React.memo` y dibujando solo los ~25 botones cercanos: el DOM bajó de ~2.040 botones a 22, y cada tecla, a ~12 ms (por debajo de los 16 ms de un cuadro de pantalla). → [`InboxPage.tsx`](frontend/src/features/inbox/InboxPage.tsx)
+
+**Pasar todo a inglés sin perder un solo dato (v1.10).** Al renombrar tablas y columnas, EF Core genera migraciones que **borran la tabla y la crean de nuevo**, y con ella los datos. Las escribí a mano con `RenameTable` y `RenameColumn`, y las probé primero en una copia de la base. Los enums se guardan como texto, así que renombrar un valor del enum también era una migración de datos. → [`RenombradoEsquemaIngles.cs`](backend/MediaOrganizer.Infrastructure/Migrations/20260716181758_RenombradoEsquemaIngles.cs)
+
+**Facebook respondía "200 OK" para decir "no puedes verlo" (v1.11).** Para saber si un link sigue vivo, el código HTTP no alcanzaba: Facebook devuelve 200 con su pantalla de inicio de sesión. La app mostraba "✅ Disponible" justo encima de "Inicia sesión para verlo". Lo resolví con una heurística sobre el título de la página, que exige además un título corto para no confundir un artículo sobre "cómo iniciar sesión". → [`LinkPreviewMapper.cs`](backend/MediaOrganizer.Application/Common/LinkPreviewMapper.cs)
+
+**El mismo link escrito de cinco formas (v1.2).** `youtu.be/x`, `youtube.com/watch?v=x&utm_source=whatsapp`, `m.youtube.com/...`: son el mismo video. Una función pura normaliza la URL (host, parámetros de rastreo, orden de parámetros) y un índice `UNIQUE` en la base impide los duplicados. → [`UrlNormalizer.cs`](backend/MediaOrganizer.Domain/Common/UrlNormalizer.cs)
+
 ## Cómo trabajo con agentes de IA
 
 Construí la app con Claude Code, pero no improvisando. Cada versión sigue el mismo flujo, documentado en [`METODOLOGIA-PROYECTOS.md`](METODOLOGIA-PROYECTOS.md) y [`CLAUDE.md`](CLAUDE.md):
@@ -51,15 +65,17 @@ Construí la app con Claude Code, pero no improvisando. Cada versión sigue el m
 
 Los datos son reales, así que hay reglas que no se negocian: respaldar antes de cualquier migración, probar las migraciones en una copia, y no borrar ni sobrescribir nunca archivos del usuario. `CLAUDE.md` también guarda las "trampas ya pagadas": errores que costaron caro una vez y no se repiten.
 
+**Lo que este proyecto no tiene, y por qué.** La mayor parte se construyó en julio de 2026 con PRDs y verificación manual, antes de que adoptara un flujo con *specs*, TDD y subagentes en mi otro proyecto, [Chunker](https://github.com/IrvingDevBo/chunker-sistema-de-estudio). Por eso aquí los tests no guiaron el desarrollo: se agregaron al publicar y cubren solo la política pura. Los dos proyectos juntos muestran esa evolución.
+
 ## Evolución del proyecto
 
 **1–6 de julio de 2026 · La idea y la base.** Nace de un problema concreto: cientos de videos y links guardados en WhatsApp, imposibles de encontrar. Se decide la arquitectura (app web local, carpetas físicas más una base de datos, un inbox) y se escriben los PRD de la base. La primera migración de la base de datos es del 5 de julio.
 
-**Julio de 2026 · Una versión por funcionalidad (v1.1 → v1.9).** Descripciones con dictado y hashtags, búsqueda sin acentos, convertir un link en video, deduplicación de links, descarga directa, fecha de publicación, escaneo recursivo, papelera propia, espacios de trabajo, categorías con emoji y clasificación rápida. También dos *fixes* encontrados usándola con datos reales: escribir se volvía lento con 2.000 elementos en el inbox, y clasificar un video mientras se reproducía fallaba porque la propia app lo tenía bloqueado.
+**Julio de 2026 · Una versión por funcionalidad (v1.1 → v1.9).** Descripciones con dictado y hashtags, búsqueda sin acentos, convertir un link en video, deduplicación de links, descarga directa, fecha de publicación, escaneo recursivo, papelera propia, espacios de trabajo, categorías con emoji y clasificación rápida. También dos *fixes* encontrados usándola con datos reales (ver [Problemas reales que resolví](#problemas-reales-que-resolví)).
 
 **16–17 de julio de 2026 · Todo el código a inglés (v1.10).** El código, el esquema de la base y el contrato HTTP pasaron del español al inglés **sin perder datos**: las migraciones se escribieron a mano con `RenameTable` y `RenameColumn`, porque las generadas por EF borraban y recreaban las tablas. La interfaz y los comentarios siguen en español.
 
-**Noviembre de 2026 · Previsualización de links (v1.11).** Saber si un link sigue vivo sin abrirlo. Usándola apareció un caso que el código HTTP no detecta: Facebook responde `200 OK` con su muro de inicio de sesión, y se resolvió con una heurística sobre el título.
+**Noviembre de 2026 · Previsualización de links (v1.11).** Saber si un link sigue vivo sin abrirlo. Usándola apareció el caso de Facebook respondiendo `200 OK` con su pantalla de inicio de sesión.
 
 **Diciembre de 2026 · Publicación.** Antes de hacer público el repositorio se agregaron los tests y el CI, la clave JWT pasó a *user secrets*, se actualizaron las dependencias con vulnerabilidades conocidas y se revisó la seguridad del código (ver abajo).
 

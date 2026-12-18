@@ -40,6 +40,20 @@ I built it for myself and I really use it: today it organizes more than 15,000 v
 
 One design rule runs through the whole backend: **pure policy is kept apart from input/output mechanics.** `UrlNormalizer`, `HashtagExtractor`, `TextNormalizer`, `YtDlpErrorClassifier` and `LinkPreviewMapper` touch no disk, network or database: they take a value and return a verdict. That is why they can be tested without starting anything, and it is exactly what the tests cover.
 
+## Real problems I solved
+
+None of these showed up while compiling: all of them came from using the app with real data.
+
+**The app was locking itself (v1.7).** Classifying a video while it was playing failed with "the file is in use". The one using it was the app itself: the *stream* feeding the player opened the file without sharing the rename permission, and Windows will not move a file in that state. The fix was opening the stream with `FileShare.Delete`. Now the file moves to its folder and the video **keeps playing without a cut**. → [`MediaController.cs`](backend/MediaOrganizer.API/Controllers/MediaController.cs)
+
+**Typing was slow with 2,000 items (v1.6).** Each keystroke in the description redrew one button per inbox item: about 2,000. With the 5 test items it was unnoticeable. I fixed it with `React.memo` and by drawing only the ~25 nearby buttons: the DOM went from ~2,040 buttons to 22, and each keystroke to ~12 ms (under the 16 ms of a screen frame). → [`InboxPage.tsx`](frontend/src/features/inbox/InboxPage.tsx)
+
+**Moving everything to English without losing a single record (v1.10).** When tables and columns are renamed, EF Core generates migrations that **drop the table and create it again**, and the data with it. I wrote them by hand with `RenameTable` and `RenameColumn`, and tested them first on a copy of the database. Enums are stored as text, so renaming an enum value was also a data migration. → [`RenombradoEsquemaIngles.cs`](backend/MediaOrganizer.Infrastructure/Migrations/20260716181758_RenombradoEsquemaIngles.cs)
+
+**Facebook answered "200 OK" to say "you can't see this" (v1.11).** To know whether a link is still alive, the HTTP status was not enough: Facebook returns 200 with its login screen. The app showed "✅ Available" right above "Log in to see this". I solved it with a heuristic on the page title, which also requires a short title so an article about "how to log in" is not mistaken for a login wall. → [`LinkPreviewMapper.cs`](backend/MediaOrganizer.Application/Common/LinkPreviewMapper.cs)
+
+**The same link written five ways (v1.2).** `youtu.be/x`, `youtube.com/watch?v=x&utm_source=whatsapp`, `m.youtube.com/...`: they are the same video. A pure function normalizes the URL (host, tracking parameters, parameter order) and a `UNIQUE` index in the database prevents duplicates. → [`UrlNormalizer.cs`](backend/MediaOrganizer.Domain/Common/UrlNormalizer.cs)
+
 ## How I work with AI agents
 
 I built the app with Claude Code, but not by improvising. Every version follows the same flow, documented in [`METODOLOGIA-PROYECTOS.md`](METODOLOGIA-PROYECTOS.md) and [`CLAUDE.md`](CLAUDE.md):
@@ -51,15 +65,17 @@ I built the app with Claude Code, but not by improvising. Every version follows 
 
 The data is real, so some rules are not negotiable: back up before any migration, test migrations on a copy, and never delete or overwrite the user's files. `CLAUDE.md` also keeps the "traps already paid for": mistakes that were expensive once and are not repeated.
 
+**What this project does not have, and why.** Most of it was built in July 2026 with PRDs and manual verification, before I adopted a flow with *specs*, TDD and subagents in my other project, [Chunker](https://github.com/IrvingDevBo/chunker-sistema-de-estudio). That is why the tests here did not drive development: they were added at publication time and cover only the pure policy. Together, the two projects show that evolution.
+
 ## How the project evolved
 
 **July 1–6, 2026 · The idea and the foundation.** It comes from a concrete problem: hundreds of videos and links saved in WhatsApp, impossible to find. The architecture is decided (local web app, physical folders plus a database, an inbox) and the base PRDs are written. The first database migration is from July 5.
 
-**July 2026 · One version per feature (v1.1 → v1.9).** Descriptions with dictation and hashtags, accent-insensitive search, turning a link into a video, link deduplication, direct download, publication date, recursive scan, the app's own trash folder, workspaces, emoji categories and quick classification. Also two fixes found while using it with real data: typing became slow with 2,000 items in the inbox, and classifying a video while it was playing failed because the app itself was locking the file.
+**July 2026 · One version per feature (v1.1 → v1.9).** Descriptions with dictation and hashtags, accent-insensitive search, turning a link into a video, link deduplication, direct download, publication date, recursive scan, the app's own trash folder, workspaces, emoji categories and quick classification. Also two fixes found while using it with real data (see [Real problems I solved](#real-problems-i-solved)).
 
 **July 16–17, 2026 · All the code to English (v1.10).** The code, the database schema and the HTTP contract moved from Spanish to English **without losing data**: the migrations were written by hand with `RenameTable` and `RenameColumn`, because the ones EF generated dropped and recreated the tables. The interface and comments stay in Spanish.
 
-**November 2026 · Link preview (v1.11).** Knowing whether a link is still alive without opening it. Using it revealed a case the HTTP status cannot catch: Facebook answers `200 OK` with its login wall, solved with a heuristic on the page title.
+**November 2026 · Link preview (v1.11).** Knowing whether a link is still alive without opening it. Using it revealed the case of Facebook answering `200 OK` with its login screen.
 
 **December 2026 · Publication.** Before making the repository public, the tests and CI were added, the JWT key moved to *user secrets*, dependencies with known vulnerabilities were updated and the code got a security review (see below).
 
