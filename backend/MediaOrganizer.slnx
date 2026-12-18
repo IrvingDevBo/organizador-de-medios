@@ -3,4 +3,5 @@
   <Project Path="MediaOrganizer.Application/MediaOrganizer.Application.csproj" />
   <Project Path="MediaOrganizer.Domain/MediaOrganizer.Domain.csproj" />
   <Project Path="MediaOrganizer.Infrastructure/MediaOrganizer.Infrastructure.csproj" />
+  <Project Path="MediaOrganizer.Tests/MediaOrganizer.Tests.csproj" />
 </Solution>

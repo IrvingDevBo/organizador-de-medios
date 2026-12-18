@@ -1,0 +1,34 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    TESTS UNITARIOS (xUnit) de la POLÍTICA PURA: las clases que no tocan
+    disco, red ni base de datos (UrlNormalizer, TextNormalizer,
+    HashtagExtractor, YtDlpErrorClassifier, LinkPreviewMapper,
+    SupportedFormats y la validación de nombres de categoría).
+    Separar la regla de la mecánica de I/O es justo lo que permite probarlas
+    sin levantar la app. Se corren con: dotnet test backend/MediaOrganizer.slnx
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <!-- Igual que la API: corre sobre un runtime mayor si no está el 8 -->
+    <RollForward>LatestMajor</RollForward>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MediaOrganizer.Application\MediaOrganizer.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>
